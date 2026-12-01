@@ -405,7 +405,8 @@
     color: var(--text-2);
   }
   .grid > li.entry--parked .desc { max-width: 74ch; margin-bottom: 12px; }
-  .grid > li.entry--parked .meta { flex-wrap: wrap; row-gap: 8px; }
+  /* single-item meta (status-only cards) keeps the reference column right-aligned, matching the linked cards */
+  .grid > li.entry--parked .meta { flex-wrap: wrap; row-gap: 8px; justify-content: flex-end; }
   .grid > li.entry--parked .ref { text-transform: none; letter-spacing: .02em; }
   .nolink {
     display: inline-block;
@@ -419,8 +420,15 @@
     color: var(--dim);
     white-space: nowrap;
   }
+  /* The wide three-column row only fits a parked card that owns its whole grid
+     row (the Game group's lone CT 107). In a multi-card grid the parked card is
+     one ~324px track wide, so its middle track collapses: the title/description
+     wrap almost per word and the fixed-width live badge (grid-column: 2) spills
+     out of its track into the meta column. Keep the wide layout for a lone
+     child only; CT 101 and CT 108 then use the same stacked layout as the
+     linked cards. */
   @media (min-width: 761px) {
-    .grid > li.entry--parked {
+    .grid > li.entry--parked:only-child {
       grid-template-columns: 34px minmax(0, 1fr) auto;
       grid-template-areas:
         "icon title meta"
@@ -430,9 +438,9 @@
       column-gap: 14px;
       padding: 17px 20px;
     }
-    .grid > li.entry--parked .title { align-self: end; }
-    .grid > li.entry--parked .desc { align-self: start; margin: 8px 0 0; }
-    .grid > li.entry--parked .meta {
+    .grid > li.entry--parked:only-child .title { align-self: end; }
+    .grid > li.entry--parked:only-child .desc { align-self: start; margin: 8px 0 0; }
+    .grid > li.entry--parked:only-child .meta {
       flex-direction: column;
       align-self: center;
       align-items: flex-end;
@@ -1582,7 +1590,7 @@
         <li class="entry entry--parked" data-vmid="101">
           <span class="title">Tailscale (CT 101)<span class="nolink">not linked</span></span>
           <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="2.4"/><path d="M12 3.2v2.4M12 18.4v2.4M3.2 12h2.4M18.4 12h2.4M5.8 5.8l1.7 1.7M16.5 16.5l1.7 1.7M18.2 5.8l-1.7 1.7M7.5 16.5l-1.7 1.7"/></svg></span>
-          <p class="desc">VPN node that puts the lab on the tailnet — managed from the Tailscale admin console; no UI served on this host.</p>
+          <p class="desc">VPN node that puts the lab on the tailnet — managed from the Tailscale admin console; no UI on the LAN.</p>
           <div class="meta">
             <span class="ref">ct 101 · status only</span>
           </div>
