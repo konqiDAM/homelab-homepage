@@ -1,0 +1,12 @@
+# backups and editor/OS noise
+*.bak-*
+.DS_Store
+__pycache__/
+
+# temp files
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+.tmp/

@@ -1,0 +1,1298 @@
+<!doctype html>
+<html lang="en" data-family="card" data-theme="nocturne">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+(function () {
+  try {
+    var saved = window.localStorage.getItem("homelab-theme");
+    if (saved === "nocturne" || saved === "ember" || saved === "verdant") {
+      document.documentElement.setAttribute("data-theme", saved);
+    }
+  } catch (err) {}
+})();
+</script>
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0f14">
+<meta name="description" content="LAN-only index of homelab services with hand-checked static statuses.">
+<title>Homelab — services · nocturne</title>
+<link rel="icon" href="data:,">
+<style>
+  /* ===== THEME TOKENS: nocturne (dark blue / slate) ===== */
+  :root {
+    --bg: #0b0f14;
+    --page-bg:
+      radial-gradient(900px 520px at 12% -12%, #17263d 0%, transparent 62%),
+      var(--bg);
+    --card: #141c28;
+    --card-deep: #101722;
+    --card-hi: #1a2433;
+    --line: #26313f;
+    --line-hover: #3b5e86;
+    --rule: #26313f;
+    --text: #e7edf5;
+    --muted: #9babbf;
+    --accent: #6cb6ff;
+    --accent-soft: rgba(108, 182, 255, .12);
+    --accent-soft-2: rgba(108, 182, 255, .20);
+    --accent-line: rgba(108, 182, 255, .34);
+    --ok: #4ac77a;
+    --ok-soft: rgba(74, 199, 122, .10);
+    --ok-line: rgba(74, 199, 122, .28);
+    --warn: #e3b341;
+    --warn-soft: rgba(227, 179, 65, .10);
+    --warn-line: rgba(227, 179, 65, .30);
+    --radius: 14px;
+    --shadow: 0 6px 20px rgba(0, 0, 0, .22);
+    --shadow-hover: 0 14px 32px rgba(0, 0, 0, .32);
+    --icon-size: 26px;
+    --icon-bw: 0;
+    --icon-pad: 0;
+    --icon-radius: 0;
+    --icon-bg: transparent;
+    --icon-border: transparent;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  /* Theme extras: nocturne keeps the bare 26px glyph and flat group rule. */
+  /* ===== END THEME TOKENS ===== */
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; background: var(--bg); }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    color: var(--text);
+    background: var(--page-bg);
+    font: 16px/1.5 var(--sans);
+  }
+  a { color: inherit; }
+  ::selection { background: var(--accent-soft-2); color: var(--text); }
+  code {
+    padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px;
+    background: rgba(255, 255, 255, .05);
+    font: 12px var(--mono); color: var(--text);
+  }
+  .skip {
+    position: absolute; left: -9999px; top: 0;
+    padding: 10px 14px; background: var(--card); border: 1px solid var(--accent-line);
+    border-radius: 8px; z-index: 10; color: var(--text); text-decoration: none;
+  }
+  .skip:focus { left: 12px; top: 12px; }
+  .skip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 46px 20px 64px; }
+
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+  .kicker {
+    display: flex; align-items: center; gap: 9px;
+    font-size: 12px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .17em; color: var(--accent);
+  }
+  .swap {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 8px 13px; border-radius: 999px;
+    border: 1px solid var(--accent-line); background: var(--accent-soft);
+    color: var(--accent); text-decoration: none;
+    font-size: 12.5px; font-weight: 600; line-height: 1.2; white-space: nowrap;
+    transition: background .16s ease, border-color .16s ease;
+  }
+  .swap:hover { background: var(--accent-soft-2); border-color: var(--accent); }
+  .swap:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .swap-tag {
+    font: 700 9.5px/1 var(--mono); letter-spacing: .13em; text-transform: uppercase;
+    color: var(--muted);
+  }
+  .swap-arrow { width: 13px; height: 13px; flex: 0 0 auto; }
+
+  h1 { margin: .3rem 0 .55rem; font-size: clamp(28px, 5vw, 44px); line-height: 1.1; letter-spacing: -.02em; }
+  .lede { margin: 0; max-width: 66ch; color: var(--muted); }
+  .facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+  .fact {
+    font-size: 12.5px; padding: 5px 10px; border-radius: 999px;
+    color: var(--muted); background: var(--card); border: 1px solid var(--line);
+  }
+  .legend { margin-top: 14px; font-size: 12.5px; color: var(--muted); }
+  .legend b { color: var(--text); font-weight: 600; }
+
+  .group { margin-top: 36px; }
+  .group-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 14px; }
+  .group-head h2 { margin: 0; font-size: 14px; letter-spacing: .09em; text-transform: uppercase; }
+  .group-head .rule { flex: 1; height: 1px; background: var(--rule); }
+  .group-head .count { font-size: 12px; color: var(--muted); }
+
+  .grid {
+    list-style: none; margin: 0; padding: 0;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px;
+  }
+  .grid--solo { grid-template-columns: minmax(230px, 340px); }
+  .grid > li.card {
+    position: relative;
+    display: flex; flex-direction: column; gap: 10px; min-height: 168px;
+    padding: 18px;
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    transition: background .16s ease, border-color .16s ease, transform .16s ease, box-shadow .16s ease;
+  }
+  .grid > li.card > a {
+    order: 2; display: block;
+    font-size: 16px; font-weight: 650; color: var(--text); text-decoration: none;
+  }
+  .grid > li.card > a::after {
+    content: ""; position: absolute; inset: 0; z-index: 1;
+    border-radius: var(--radius);
+  }
+  .grid > li.card > .icon { order: 1; }
+  .grid > li.card > .card-title-row { order: 2; }
+  .grid > li.card > .card-desc { order: 3; }
+  .grid > li.card > .chip { order: 4; }
+  .grid > li.card:not(.card-static):hover {
+    background: var(--card-hi); border-color: var(--line-hover);
+    transform: translateY(-2px); box-shadow: var(--shadow-hover);
+  }
+  .grid > li.card > a:focus-visible { outline: none; }
+  .grid > li.card:has(> a:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+  @supports not selector(:has(*)) {
+    .grid > li.card > a:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+  }
+  .grid > li.card.card-static {
+    cursor: default; border-style: dashed;
+    background: var(--card-deep); box-shadow: none;
+  }
+
+  .icon {
+    width: var(--icon-size); height: var(--icon-size); padding: var(--icon-pad);
+    flex: 0 0 auto; color: var(--accent);
+    background: var(--icon-bg); border: var(--icon-bw) solid var(--icon-border);
+    border-radius: var(--icon-radius);
+  }
+  .card-title { display: block; font-size: 16px; font-weight: 650; }
+  .card-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .card-flag {
+    padding: 4px 7px; border: 1px dashed var(--line); border-radius: 999px;
+    font: 600 10px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase;
+    color: var(--muted); white-space: nowrap;
+  }
+  .card-desc { display: block; font-size: 13.5px; line-height: 1.4; color: var(--muted); }
+
+  .chip {
+    margin-top: auto; align-self: flex-start;
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 999px;
+    border: 1px solid;
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .chip--ok { color: var(--ok); background: var(--ok-soft); border-color: var(--ok-line); }
+  .chip--stop { color: var(--warn); background: var(--warn-soft); border-color: var(--warn-line); }
+
+  footer {
+    margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line);
+    font-size: 12.5px; color: var(--muted);
+  }
+  footer p { margin: 0 0 6px; }
+  footer b { color: var(--text); font-weight: 600; }
+  footer a { color: var(--accent); }
+  footer a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+  .colophon { margin-top: 12px; font: 11px/1.5 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+
+  @media (max-width: 520px) {
+    .wrap { padding: 32px 16px 48px; }
+    .grid { grid-template-columns: 1fr; }
+    .grid > li.card { min-height: 150px; padding: 16px; }
+    .swap { white-space: normal; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+    .grid > li.card:not(.card-static):hover { transform: none; }
+  }
+
+  /* ===== THEME EXTRAS ===== */
+  /* nocturne: bare icons, flat group rule — no overrides needed. */
+</style>
+</head>
+<body>
+<!-- theme switcher:start -->
+<style>
+  /* ---- Theme switcher ---- */
+  #theme-switch {
+    --tsw-bg: #0d1219;
+    --tsw-line: #26313f;
+    --tsw-fg: #ccd7e4;
+    --tsw-muted: #8b9bb0;
+    --tsw-on: #1d2a3a;
+    --tsw-on-fg: #eaf2ff;
+    --tsw-hover: rgba(255, 255, 255, .06);
+    --tsw-focus: #7fb2ff;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 14px 20px 0;
+    font: 600 10.5px/1 ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--tsw-muted);
+  }
+  html[data-theme="ember"] #theme-switch {
+    --tsw-bg: #241a12;
+    --tsw-line: #5a3d27;
+    --tsw-fg: #ecd9c6;
+    --tsw-muted: #c0a992;
+    --tsw-on: #3a2718;
+    --tsw-on-fg: #ffe9d2;
+    --tsw-focus: #f2a75c;
+  }
+  html[data-theme="verdant"] #theme-switch {
+    --tsw-bg: #0d211b;
+    --tsw-line: #2c5348;
+    --tsw-fg: #d6eee4;
+    --tsw-muted: #95b7aa;
+    --tsw-on: #17392f;
+    --tsw-on-fg: #dcffef;
+    --tsw-focus: #5fe0b4;
+  }
+  #theme-switch .ts-seg {
+    display: inline-flex;
+    border: 1px solid var(--tsw-line);
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--tsw-bg);
+  }
+  #theme-switch button {
+    appearance: none;
+    -webkit-appearance: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    padding: 7px 12px;
+    background: transparent;
+    color: var(--tsw-fg);
+    font: inherit;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease;
+  }
+  #theme-switch button + button { border-left: 1px solid var(--tsw-line); }
+  #theme-switch button:hover { background: var(--tsw-hover); }
+  #theme-switch button[aria-pressed="true"] {
+    background: var(--tsw-on);
+    color: var(--tsw-on-fg);
+    font-weight: 700;
+  }
+  #theme-switch button:focus-visible {
+    outline: 2px solid var(--tsw-focus);
+    outline-offset: -2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #theme-switch button { transition: none; }
+  }
+
+  /* ---- Palettes: card-grid family ---- */
+  html[data-family="card"][data-theme="nocturne"] {
+    --bg: #0b0f14;
+    --page-bg: radial-gradient(900px 520px at 12% -12%, #17263d 0%, transparent 62%), var(--bg);
+    --card: #141c28;
+    --card-deep: #101722;
+    --card-hi: #1a2433;
+    --line: #26313f;
+    --line-hover: #3b5e86;
+    --rule: #26313f;
+    --text: #e7edf5;
+    --muted: #9babbf;
+    --accent: #6cb6ff;
+    --accent-soft: rgba(108, 182, 255, .12);
+    --accent-soft-2: rgba(108, 182, 255, .20);
+    --accent-line: rgba(108, 182, 255, .34);
+    --ok: #4ac77a;
+    --ok-soft: rgba(74, 199, 122, .10);
+    --ok-line: rgba(74, 199, 122, .28);
+    --warn: #e3b341;
+    --warn-soft: rgba(227, 179, 65, .10);
+    --warn-line: rgba(227, 179, 65, .30);
+    --radius: 14px;
+    --shadow: 0 6px 20px rgba(0, 0, 0, .22);
+    --shadow-hover: 0 14px 32px rgba(0, 0, 0, .32);
+    --icon-size: 26px;
+    --icon-bw: 0;
+    --icon-pad: 0;
+    --icon-radius: 0;
+    --icon-bg: transparent;
+    --icon-border: transparent;
+  }
+  html[data-family="card"][data-theme="ember"] {
+    --bg: #16100c;
+    --page-bg: radial-gradient(820px 520px at 88% -10%, #3a2314 0%, transparent 60%), linear-gradient(180deg, #1a120d 0%, var(--bg) 46%);
+    --card: #211813;
+    --card-deep: #1a120e;
+    --card-hi: #2b2018;
+    --line: #3a2a20;
+    --line-hover: #7a4a28;
+    --rule: linear-gradient(90deg, #4a3426, transparent);
+    --text: #f5e9dc;
+    --muted: #c0a992;
+    --accent: #f2a75c;
+    --accent-soft: rgba(242, 167, 92, .12);
+    --accent-soft-2: rgba(242, 167, 92, .22);
+    --accent-line: rgba(242, 167, 92, .38);
+    --ok: #a9c47f;
+    --ok-soft: rgba(169, 196, 127, .10);
+    --ok-line: rgba(169, 196, 127, .30);
+    --warn: #e8836d;
+    --warn-soft: rgba(232, 131, 109, .12);
+    --warn-line: rgba(232, 131, 109, .36);
+    --radius: 10px;
+    --shadow: inset 0 1px 0 rgba(255, 214, 170, .06), 0 8px 20px rgba(20, 8, 3, .38);
+    --shadow-hover: inset 0 1px 0 rgba(255, 214, 170, .09), 0 16px 34px rgba(20, 8, 3, .48);
+    --icon-size: 36px;
+    --icon-bw: 1px;
+    --icon-pad: 7px;
+    --icon-radius: 9px;
+    --icon-bg: rgba(242, 167, 92, .10);
+    --icon-border: rgba(242, 167, 92, .32);
+  }
+  html[data-family="card"][data-theme="verdant"] {
+    --bg: #081512;
+    --page-bg: radial-gradient(840px 520px at 6% -8%, #123c30 0%, transparent 60%), radial-gradient(640px 420px at 96% 6%, #0e2b24 0%, transparent 58%), var(--bg);
+    --card: #0f211c;
+    --card-deep: #0c1b17;
+    --card-hi: #14302a;
+    --line: #20423a;
+    --line-hover: #3f7f6c;
+    --rule: linear-gradient(90deg, #2c5a4c, transparent);
+    --text: #e3f3ec;
+    --muted: #95b7aa;
+    --accent: #5fe0b4;
+    --accent-soft: rgba(95, 224, 180, .10);
+    --accent-soft-2: rgba(95, 224, 180, .20);
+    --accent-line: rgba(95, 224, 180, .32);
+    --ok: #b6e07f;
+    --ok-soft: rgba(182, 224, 127, .10);
+    --ok-line: rgba(182, 224, 127, .28);
+    --warn: #e8c56b;
+    --warn-soft: rgba(232, 197, 107, .10);
+    --warn-line: rgba(232, 197, 107, .30);
+    --radius: 18px;
+    --shadow: 0 10px 26px rgba(0, 20, 14, .42);
+    --shadow-hover: 0 18px 38px rgba(0, 24, 16, .55);
+    --icon-size: 38px;
+    --icon-bw: 1px;
+    --icon-pad: 8px;
+    --icon-radius: 50%;
+    --icon-bg: rgba(95, 224, 180, .09);
+    --icon-border: rgba(95, 224, 180, .30);
+  }
+
+  /* ---- Palettes: hybrid-grid family ---- */
+  html[data-family="hybrid"][data-theme="nocturne"] {
+    --bg: #080a0f;
+    --panel: #0e1219;
+    --panel-deep: #0b0f15;
+    --card-top: #121822;
+    --card-bottom: #0e131b;
+    --console-top: #0f141c;
+    --console-bottom: #0c1016;
+    --line: #222a36;
+    --line-soft: #1a212b;
+    --text: #e6ebf2;
+    --text-2: #b3bdcb;
+    --muted: #8d99a9;
+    --dim: #7b8798;
+    --accent: #b8a4ff;
+    --accent-ink: #120f1f;
+    --accent-soft: rgba(184, 164, 255, .10);
+    --accent-hover: rgba(184, 164, 255, .16);
+    --accent-line: rgba(184, 164, 255, .22);
+    --accent-line-strong: rgba(184, 164, 255, .55);
+    --accent-hover-line: rgba(184, 164, 255, .42);
+    --accent-glow: rgba(184, 164, 255, .13);
+    --accent-glow-2: rgba(184, 164, 255, 0);
+    --accent-wash: rgba(184, 164, 255, .055);
+    --accent-glow-strong: rgba(184, 164, 255, .70);
+    --ok: #7fd1a0;
+    --ok-soft: rgba(127, 209, 160, .10);
+    --warn: #e6b566;
+    --warn-soft: rgba(230, 181, 102, .07);
+    --warn-line: rgba(230, 181, 102, .26);
+    --warn-line-strong: rgba(230, 181, 102, .45);
+    --bar-bg: rgba(7, 10, 15, .55);
+    --well-bg: rgba(6, 9, 13, .45);
+    --code-bg: rgba(255, 255, 255, .045);
+    --inset-highlight: rgba(255, 255, 255, .035);
+    --grid-line: rgba(255, 255, 255, .017);
+    --radius: 14px;
+  }
+  html[data-family="hybrid"][data-theme="ember"] {
+    --bg: #131009;
+    --panel: #1b1610;
+    --panel-deep: #171208;
+    --card-top: #221a12;
+    --card-bottom: #1a140d;
+    --console-top: #251d14;
+    --console-bottom: #1b1510;
+    --line: #3b2e21;
+    --line-soft: #2c2217;
+    --text: #f4e9da;
+    --text-2: #d3bfa8;
+    --muted: #ab957c;
+    --dim: #97816a;
+    --accent: #ef9f5a;
+    --accent-ink: #1c1207;
+    --accent-soft: rgba(239, 159, 90, .10);
+    --accent-hover: rgba(239, 159, 90, .16);
+    --accent-line: rgba(239, 159, 90, .24);
+    --accent-line-strong: rgba(239, 159, 90, .55);
+    --accent-hover-line: rgba(239, 159, 90, .45);
+    --accent-glow: rgba(239, 159, 90, .12);
+    --accent-glow-2: rgba(239, 159, 90, .05);
+    --accent-wash: rgba(239, 159, 90, .06);
+    --accent-glow-strong: rgba(239, 159, 90, .65);
+    --ok: #a8c98b;
+    --ok-soft: rgba(168, 201, 139, .10);
+    --warn: #d97b66;
+    --warn-soft: rgba(217, 123, 102, .08);
+    --warn-line: rgba(217, 123, 102, .28);
+    --warn-line-strong: rgba(217, 123, 102, .48);
+    --bar-bg: rgba(17, 13, 8, .60);
+    --well-bg: rgba(12, 9, 5, .50);
+    --code-bg: rgba(255, 236, 214, .06);
+    --inset-highlight: rgba(255, 244, 230, .045);
+    --grid-line: rgba(255, 238, 214, .022);
+    --radius: 14px;
+  }
+  html[data-family="hybrid"][data-theme="verdant"] {
+    --bg: #06120e;
+    --panel: #0b1b16;
+    --panel-deep: #081711;
+    --card-top: #0f241d;
+    --card-bottom: #0b1c17;
+    --console-top: #0e241c;
+    --console-bottom: #0a1a15;
+    --line: #214035;
+    --line-soft: #183329;
+    --text: #e2f3ea;
+    --text-2: #b7d6c8;
+    --muted: #8fb2a3;
+    --dim: #7d9c8e;
+    --accent: #5fe0bb;
+    --accent-ink: #04150f;
+    --accent-soft: rgba(95, 224, 187, .10);
+    --accent-hover: rgba(95, 224, 187, .15);
+    --accent-line: rgba(95, 224, 187, .22);
+    --accent-line-strong: rgba(95, 224, 187, .52);
+    --accent-hover-line: rgba(95, 224, 187, .44);
+    --accent-glow: rgba(95, 224, 187, .12);
+    --accent-glow-2: rgba(95, 224, 187, .045);
+    --accent-wash: rgba(95, 224, 187, .055);
+    --accent-glow-strong: rgba(95, 224, 187, .65);
+    --ok: #a6d78f;
+    --ok-soft: rgba(166, 215, 143, .10);
+    --warn: #e6b566;
+    --warn-soft: rgba(230, 181, 102, .07);
+    --warn-line: rgba(230, 181, 102, .26);
+    --warn-line-strong: rgba(230, 181, 102, .45);
+    --bar-bg: rgba(3, 13, 10, .55);
+    --well-bg: rgba(3, 11, 8, .45);
+    --code-bg: rgba(214, 255, 238, .055);
+    --inset-highlight: rgba(226, 255, 244, .04);
+    --grid-line: rgba(214, 255, 240, .018);
+    --radius: 14px;
+  }
+
+  /* ---- Palettes: plain (index.html) ---- */
+  html[data-family="plain"][data-theme="nocturne"] { --ts-bg: #111111; --ts-text: #dddddd; --ts-sub: #888888; --ts-link: #7cb7ff; --ts-note: #666666; }
+  html[data-family="plain"][data-theme="ember"] { --ts-bg: #16100c; --ts-text: #f5e9dc; --ts-sub: #c0a992; --ts-link: #f2a75c; --ts-note: #9d8672; }
+  html[data-family="plain"][data-theme="verdant"] { --ts-bg: #081512; --ts-text: #e3f3ec; --ts-sub: #95b7aa; --ts-link: #5fe0b4; --ts-note: #7fa093; }
+  html[data-family="plain"] body { background: var(--ts-bg); color: var(--ts-text); }
+  html[data-family="plain"] a { color: var(--ts-link); }
+  html[data-family="plain"] .sub { color: var(--ts-sub); }
+  html[data-family="plain"] .note { color: var(--ts-note); }
+  html[data-family="plain"] .svc-off,
+  html[data-family="plain"] .svc-off-tag { color: var(--ts-note); }
+</style>
+<div id="theme-switch" role="group" aria-label="Colour theme">
+  <span class="ts-label" aria-hidden="true">Theme</span>
+  <span class="ts-seg">
+    <button type="button" data-theme-choice="nocturne" aria-pressed="false">Nocturne</button>
+    <button type="button" data-theme-choice="ember" aria-pressed="false">Ember</button>
+    <button type="button" data-theme-choice="verdant" aria-pressed="false">Verdant</button>
+  </span>
+</div>
+<script>
+(function () {
+  "use strict";
+  var root = document.documentElement;
+  var wrap = document.getElementById("theme-switch");
+  if (!root || !wrap) { return; }
+  var KEY = "homelab-theme";
+  var THEMES = ["nocturne", "ember", "verdant"];
+  var buttons = wrap.querySelectorAll("[data-theme-choice]");
+
+  function normalize(value) {
+    var i;
+    for (i = 0; i < THEMES.length; i++) {
+      if (THEMES[i] === value) { return value; }
+    }
+    return null;
+  }
+
+  function sync(theme) {
+    var i;
+    for (i = 0; i < buttons.length; i++) {
+      var on = buttons[i].getAttribute("data-theme-choice") === theme;
+      buttons[i].setAttribute("aria-pressed", on ? "true" : "false");
+    }
+  }
+
+  function apply(theme) {
+    root.setAttribute("data-theme", theme);
+    sync(theme);
+    try { window.localStorage.setItem(KEY, theme); } catch (err) {}
+  }
+
+  function onclick() {
+    var theme = normalize(this.getAttribute("data-theme-choice"));
+    if (theme) { apply(theme); }
+  }
+
+  var i;
+  for (i = 0; i < buttons.length; i++) {
+    buttons[i].addEventListener("click", onclick);
+  }
+  sync(normalize(root.getAttribute("data-theme")) || "nocturne");
+})();
+</script>
+<!-- theme switcher:end -->
+<a class="skip" href="#main">Skip to services</a>
+<main class="wrap" id="main">
+  <header class="masthead">
+    <div class="topbar">
+      <div class="kicker">Homelab · internal</div>
+      <a class="swap" href="/home-hybrid-nocturne.html">
+        <span class="swap-tag" aria-hidden="true">design</span>
+        <span>Switch to the hybrid-grid design</span>
+        <svg class="swap-arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5"/></svg>
+      </a>
+    </div>
+    <h1>Services</h1>
+    <p class="lede">A quick map of what runs on the lab. Linked cards open the real service; Tailscale, Capy Dock and BeamMP have no web UI on the LAN and stay plain notes. Each card also carries a live LXC status badge from the lab-status API.</p>
+    <div class="facts">
+      <span class="fact">LAN only · 192.168.1.0/24</span>
+      <span class="fact">Wildcard Let's Encrypt TLS</span>
+      <span class="fact">Snapshot: 2026-12-01</span>
+      <span class="fact">9 linked · 3 unlinked</span>
+    </div>
+    <p class="legend"><b>Status chips:</b> “online · 200” = reachable · “stopped · 502” = deliberately down (MotionEye) · “not linked” flag = no UI on the LAN to open (Tailscale, Capy Dock, BeamMP). Every status is spelled out in text, never colour alone. The monospace badge on each card is that guest's live LXC state from <code>/api/lab-status</code>, refreshed every 30 s.</p>
+  </header>
+
+<section id="lab-status" aria-labelledby="lab-status-title">
+<style>
+  #lab-status {
+    margin: 26px 0;
+    padding: 18px;
+    background: #0d1219;
+    border: 1px solid #243040;
+    border-radius: 14px;
+    color: #d6dee9;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.45;
+    text-align: left;
+    box-sizing: border-box;
+  }
+  #lab-status *,
+  #lab-status *::before,
+  #lab-status *::after { box-sizing: border-box; }
+  #lab-status h2 {
+    margin: 0 0 3px;
+    font-size: 16px;
+    font-weight: 650;
+    line-height: 1.3;
+    color: #f0f4fa;
+    letter-spacing: .01em;
+  }
+  #lab-status .ls-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background: #4ac77a;
+    vertical-align: 1px;
+    animation: ls-pulse 2.4s ease-in-out infinite;
+  }
+  @keyframes ls-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: .35; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #lab-status .ls-dot { animation: none; }
+  }
+  #lab-status.ls-failed .ls-dot { background: #7d8ea3; animation: none; }
+  #lab-status .ls-meta {
+    margin: 0 0 14px;
+    font-size: 11.5px;
+    color: #8b9bb0;
+  }
+  #lab-status .ls-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+    gap: 10px;
+  }
+  #lab-status .ls-card {
+    min-width: 0;
+    padding: 11px 12px;
+    background: #121a25;
+    border: 1px solid #22303f;
+    border-radius: 10px;
+  }
+  #lab-status h3 {
+    margin: 0 0 7px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: #8fa3bb;
+  }
+  #lab-status .ls-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 2px 0;
+  }
+  #lab-status .ls-k { color: #9bacc0; min-width: 0; overflow-wrap: anywhere; }
+  #lab-status .ls-v {
+    color: #e4ebf4;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  #lab-status .ls-v.ls-ok { color: #5fd48d; }
+  #lab-status .ls-v.ls-warn { color: #f0c05a; }
+  #lab-status .ls-v.ls-bad { color: #ff7b72; }
+  #lab-status .ls-list {
+    margin: 6px 0 0;
+    font-size: 12px;
+    color: #9bacc0;
+    overflow-wrap: anywhere;
+  }
+  #lab-status .ls-off {
+    margin: 0;
+    font-size: 12.5px;
+    color: #7d8ea3;
+    font-style: italic;
+  }
+  #lab-status .ls-note {
+    margin: 12px 0 0;
+    font-size: 11.5px;
+    color: #7d8ea3;
+  }
+  #lab-status a:focus-visible,
+  #lab-status button:focus-visible {
+    outline: 2px solid #7fb2ff;
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
+  @media (max-width: 520px) {
+    #lab-status { margin: 20px 0; padding: 14px 13px; }
+    #lab-status .ls-grid { grid-template-columns: 1fr; }
+  }
+  /* ---- Live LXC status badges on the service cards (filled by the script above) ---- */
+  [data-lxc-status] {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    padding: 3px 8px;
+    border: 1px solid #3a4757;
+    border-radius: 999px;
+    background: #0f1620;
+    color: #c3cfdd;
+    font: 600 10.5px/1.3 ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  [data-lxc-status]::before {
+    content: "";
+    flex: 0 0 auto;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #7d8ea3;
+  }
+  [data-lxc-status][data-state="running"] { color: #8fe3ae; border-color: #2f6f4a; }
+  [data-lxc-status][data-state="running"]::before { background: #4ac77a; }
+  [data-lxc-status][data-state="stopped"] {
+    color: #f0c05a;
+    border-color: #6b5420;
+    border-style: dashed;
+  }
+  [data-lxc-status][data-state="stopped"]::before {
+    background: transparent;
+    border-radius: 1px;
+    box-shadow: inset 0 0 0 2px #f0c05a;
+  }
+  [data-lxc-status][data-state="unavailable"] {
+    color: #9aa8b8;
+    border-color: #3a4757;
+    border-style: dotted;
+  }
+  [data-lxc-status][data-state="unavailable"]::before {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px #9aa8b8;
+  }
+  [data-lxc-status][data-state="host"] { color: #b8c6d6; border-color: #3a4757; }
+  [data-lxc-status][data-state="host"]::before { background: #6cb6ff; border-radius: 2px; }
+  [data-lxc-status]:focus-visible { outline: 2px solid #7fb2ff; outline-offset: 2px; }
+  .grid > li > [data-lxc-status] { align-self: flex-start; grid-column: 2; }
+  .grid > li.card > [data-lxc-status] { order: 5; }
+  .svc-off { color: #7d8ea3; font-size: 1.05rem; }
+</style>
+<div class="ls-head">
+  <h2 id="lab-status-title"><span class="ls-dot" aria-hidden="true"></span>Live lab status</h2>
+  <p class="ls-meta">Proxmox · updated <span class="ls-updated">n/a</span> · refreshes every 30 s</p>
+</div>
+<div class="ls-grid"></div>
+<p class="ls-note" role="status">Loading live status…</p>
+<noscript><p class="ls-note">Live status requires JavaScript.</p></noscript>
+<script>
+(function () {
+  "use strict";
+  var root = document.getElementById("lab-status");
+  if (!root) { return; }
+  var grid = root.querySelector(".ls-grid");
+  var note = root.querySelector(".ls-note");
+  var updated = root.querySelector(".ls-updated");
+  if (!grid || !note || !updated) { return; }
+  var ENDPOINT = "/api/lab-status";
+  var POLL_MS = 30000;
+  var TIMEOUT_MS = 10000;
+  var busy = false;
+
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) { node.className = cls; }
+    if (text !== undefined && text !== null) {
+      node.appendChild(document.createTextNode(String(text)));
+    }
+    return node;
+  }
+
+  function row(key, value, tone) {
+    var r = el("div", "ls-row");
+    r.appendChild(el("span", "ls-k", key));
+    r.appendChild(el("span", tone ? "ls-v ls-" + tone : "ls-v", value));
+    return r;
+  }
+
+  function list(text) {
+    return el("p", "ls-list", text);
+  }
+
+  function toNum(value) {
+    if (value === null || value === undefined || value === "") { return null; }
+    var n = typeof value === "number" ? value : Number(value);
+    return isFinite(n) ? n : null;
+  }
+
+  function nz(value) {
+    if (value === null || value === undefined || value === "") { return "n/a"; }
+    return String(value);
+  }
+
+  function num(value, digits) {
+    var n = toNum(value);
+    if (n === null) { return "n/a"; }
+    return digits === undefined ? String(n) : n.toFixed(digits);
+  }
+
+  function pct(value, digits) {
+    var s = num(value, digits === undefined ? 1 : digits);
+    return s === "n/a" ? s : s + "%";
+  }
+
+  function tone(value, warnAt, badAt) {
+    var n = toNum(value);
+    if (n === null) { return ""; }
+    if (badAt !== undefined && n >= badAt) { return "bad"; }
+    if (warnAt !== undefined && n >= warnAt) { return "warn"; }
+    return "";
+  }
+
+  function ageText(seconds) {
+    var n = toNum(seconds);
+    if (n === null || n < 0) { return "n/a"; }
+    var m = Math.round(n / 60);
+    if (m < 1) { return "just now"; }
+    var h = Math.floor(m / 60);
+    var d = Math.floor(h / 24);
+    if (d > 0) { return d + "d " + (h % 24) + "h ago"; }
+    if (h > 0) { return h + "h " + (m % 60) + "m ago"; }
+    return m + "m ago";
+  }
+
+  function clockText(epochSeconds) {
+    var n = toNum(epochSeconds);
+    if (n === null || n <= 0) { return "n/a"; }
+    var d = new Date(n * 1000);
+    function pad(v) { return (v < 10 ? "0" : "") + v; }
+    return pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+  }
+
+  var lateBadges = false;
+
+  function badgeTargets() {
+    var out = [];
+    if (!document.querySelectorAll) { return out; }
+    var owners = document.querySelectorAll("[data-vmid]");
+    var i;
+    for (i = 0; i < owners.length; i++) {
+      var node = owners[i].querySelector("[data-lxc-status]");
+      if (node) {
+        out.push({ node: node, vmid: String(owners[i].getAttribute("data-vmid")) });
+      }
+    }
+    return out;
+  }
+
+  function setBadge(node, state, text) {
+    node.setAttribute("data-state", state);
+    node.setAttribute("aria-label", "Status: " + text);
+    node.textContent = text;
+  }
+
+  function markUnavailable() {
+    var targets = badgeTargets();
+    var i;
+    for (i = 0; i < targets.length; i++) {
+      setBadge(targets[i].node, "unavailable", "unavailable");
+    }
+  }
+
+  function applyBadges(data) {
+    var s = (data && data.sections) || {};
+    var guests = s.guests || {};
+    var host = s.host || {};
+    var map = null;
+    var i;
+    if (guests.ok === true && guests.data && Array.isArray(guests.data.guests)) {
+      map = {};
+      for (i = 0; i < guests.data.guests.length; i++) {
+        var rec = guests.data.guests[i] || {};
+        if (rec.vmid === null || rec.vmid === undefined || rec.vmid === "") { continue; }
+        if (rec.status === "running") { map[String(rec.vmid)] = "running"; }
+        else if (rec.status === "stopped") { map[String(rec.vmid)] = "stopped"; }
+        else { map[String(rec.vmid)] = "unavailable"; }
+      }
+    }
+    var hostOk = host.ok === true && !!host.data;
+    var hostText = "unknown";
+    if (hostOk) {
+      var health = host.data.health_status;
+      if (health === null || health === undefined || health === "") { health = host.data.status; }
+      if (health !== null && health !== undefined && health !== "") {
+        hostText = String(health).toLowerCase().slice(0, 24);
+      }
+    }
+    var targets = badgeTargets();
+    for (i = 0; i < targets.length; i++) {
+      var t = targets[i];
+      if (t.vmid === "host") {
+        if (hostOk) { setBadge(t.node, "host", "host \u00b7 " + hostText); }
+        else { setBadge(t.node, "unavailable", "unavailable"); }
+      } else if (map && Object.prototype.hasOwnProperty.call(map, t.vmid)) {
+        setBadge(t.node, map[t.vmid], map[t.vmid]);
+      } else {
+        setBadge(t.node, "unavailable", "unavailable");
+      }
+    }
+  }
+
+  function card(title, section, fill) {
+    var c = el("div", "ls-card");
+    c.appendChild(el("h3", null, title));
+    if (!section || section.ok !== true || !section.data) {
+      c.appendChild(el("p", "ls-off", "unavailable"));
+      return c;
+    }
+    var body = el("div", "ls-body");
+    try {
+      fill(body, section.data);
+      c.appendChild(body);
+    } catch (err) {
+      c.appendChild(el("p", "ls-off", "unavailable"));
+    }
+    return c;
+  }
+
+  function guestsCard(section) {
+    return card("Guests", section, function (b, d) {
+      if (!Array.isArray(d.guests)) {
+        b.appendChild(el("p", "ls-off", "n/a"));
+        return;
+      }
+      var arr = d.guests;
+      var running = 0;
+      var stopped = [];
+      var i;
+      for (i = 0; i < arr.length; i++) {
+        var g = arr[i] || {};
+        if (g.status === "running") { running++; } else { stopped.push(g); }
+      }
+      b.appendChild(row("Running", running + " / " + num(d.count, 0), "ok"));
+      b.appendChild(row("Stopped", String(stopped.length), stopped.length ? "warn" : "ok"));
+      if (stopped.length) {
+        var names = [];
+        for (i = 0; i < stopped.length; i++) {
+          var sg = stopped[i] || {};
+          var nm = nz(sg.name);
+          if (nm === "n/a" && sg.vmid !== null && sg.vmid !== undefined) {
+            nm = "CT " + nz(sg.vmid);
+          }
+          names.push(nm);
+        }
+        b.appendChild(list("Down: " + names.join(", ")));
+      }
+    });
+  }
+
+  function updatesCard(section) {
+    return card("Updates", section, function (b, d) {
+      var pm = d.proxmenux || {};
+      var pmText = "n/a";
+      var pmTone = "";
+      if (pm.update_available === true) {
+        pmTone = "warn";
+        if (pm.stable === true) {
+          pmText = "available · stable " + nz(pm.stable_version);
+        } else if (pm.beta === true) {
+          pmText = "available · beta " + nz(pm.beta_version);
+        } else {
+          pmText = "available";
+        }
+      } else if (pm.update_available === false) {
+        pmText = "up to date";
+        pmTone = "ok";
+      }
+      b.appendChild(row("ProxMenux", pmText, pmTone));
+
+      var pve = d.pve_update || {};
+      var pveText = nz(pve.state);
+      var pveTone = "";
+      if (pveText === "running" || pveText === "started") { pveTone = "warn"; }
+      if (pveText === "failed" || pveText === "error") { pveTone = "bad"; }
+      if (pve.exit_code !== null && pve.exit_code !== undefined && pve.exit_code !== "") {
+        pveText = pveText + " · exit " + nz(pve.exit_code);
+      }
+      b.appendChild(row("PVE update", pveText, pveTone));
+
+      var errCount = toNum(d.health_update_errors);
+      b.appendChild(row("Update errors", num(d.health_update_errors, 0),
+        errCount !== null && errCount > 0 ? "warn" : (errCount === 0 ? "ok" : "")));
+    });
+  }
+
+  function healthCard(section) {
+    return card("Health", section, function (b, d) {
+      var status = nz(d.status);
+      var statusTone = "";
+      if (status === "OK") { statusTone = "ok"; }
+      else if (status === "WARNING" || status === "WARN") { statusTone = "warn"; }
+      else if (status === "CRITICAL" || status === "ERROR") { statusTone = "bad"; }
+      b.appendChild(row("Status", status, statusTone));
+      if (d.summary !== null && d.summary !== undefined) {
+        b.appendChild(list(nz(d.summary)));
+      }
+      b.appendChild(row("Checks", num(d.ok_count, 0) + " ok · " + num(d.warning_count, 0) +
+        " warn · " + num(d.critical_count, 0) + " crit"));
+
+      var ae = d.active_errors || {};
+      var total = toNum(ae.total);
+      b.appendChild(row("Active errors", num(ae.total, 0),
+        total !== null && total > 0 ? "bad" : (total === 0 ? "ok" : "")));
+      var sev = ae.by_severity;
+      if (sev && typeof sev === "object") {
+        var keys = Object.keys(sev);
+        var parts = [];
+        var i;
+        for (i = 0; i < keys.length; i++) {
+          parts.push(keys[i] + " " + num(sev[keys[i]], 0));
+        }
+        if (parts.length) { b.appendChild(list("By severity: " + parts.join(", "))); }
+      }
+    });
+  }
+
+  function hostCard(section) {
+    return card("Host", section, function (b, d) {
+      b.appendChild(row("Hostname", nz(d.hostname)));
+      b.appendChild(row("Uptime", nz(d.uptime)));
+      var a = d.aggregates || {};
+      b.appendChild(row("CPU", pct(a.cpu_usage), tone(a.cpu_usage, 80, 95)));
+      var mem = pct(a.memory_usage);
+      if (toNum(a.memory_used) !== null && toNum(a.memory_total) !== null) {
+        mem = mem + " · " + num(a.memory_used, 1) + " of " + num(a.memory_total, 1) + " GB";
+      }
+      b.appendChild(row("Memory", mem, tone(a.memory_usage, 80, 95)));
+      var la = Array.isArray(a.load_average) ? a.load_average : [];
+      var i;
+      if (la.length) {
+        var loads = [];
+        for (i = 0; i < la.length && i < 3; i++) { loads.push(num(la[i], 2)); }
+        b.appendChild(row("Load avg", loads.join(" · ")));
+      }
+      if (a.cpu_cores !== null && a.cpu_cores !== undefined) {
+        b.appendChild(list(num(a.cpu_cores, 0) + " cores · " + num(a.cpu_threads, 0) + " threads"));
+      }
+    });
+  }
+
+  function storageCard(section) {
+    return card("Storage", section, function (b, d) {
+      b.appendChild(row("Used", pct(d.used_percent), tone(d.used_percent, 80, 90)));
+      var disks = Array.isArray(d.disks) ? d.disks : null;
+      var i;
+      if (!disks) {
+        b.appendChild(list("n/a"));
+        return;
+      }
+      if (!disks.length) {
+        b.appendChild(list("No per-disk data reported."));
+        return;
+      }
+      for (i = 0; i < disks.length; i++) {
+        var disk = disks[i] || {};
+        b.appendChild(row(nz(disk.label), pct(disk.used_percent), tone(disk.used_percent, 80, 90)));
+      }
+    });
+  }
+
+  function networkCard(section) {
+    return card("Network", section, function (b, d) {
+      var ifs = Array.isArray(d.interfaces) ? d.interfaces : null;
+      var i;
+      if (!ifs) {
+        b.appendChild(list("n/a"));
+        return;
+      }
+      if (!ifs.length) {
+        b.appendChild(list("No interfaces reported."));
+        return;
+      }
+      for (i = 0; i < ifs.length; i++) {
+        var nic = ifs[i] || {};
+        var value = nz(nic.state);
+        if (nic.speed !== null && nic.speed !== undefined && nic.speed !== "") {
+          value = value + " · " + nz(nic.speed);
+        }
+        b.appendChild(row(nz(nic.name), value,
+          nic.state === "up" ? "ok" : (nic.state === "down" ? "warn" : "")));
+      }
+    });
+  }
+
+  function backupsCard(section) {
+    return card("Backups", section, function (b, d) {
+      b.appendChild(row("Backups", num(d.count, 0)));
+      var age = toNum(d.last_backup_age_seconds);
+      var ageTone = "";
+      if (age !== null) {
+        ageTone = age > 172800 ? "bad" : (age > 129600 ? "warn" : "ok");
+      }
+      b.appendChild(row("Last run", ageText(d.last_backup_age_seconds), ageTone));
+      b.appendChild(row("Storages", num(d.storage_count, 0)));
+    });
+  }
+
+  function prometheusCard(section) {
+    return card("Prometheus", section, function (b, d) {
+      var total = num(d.vms_total, 0);
+      var running = num(d.vms_running, 0);
+      var stopped = num(d.vms_stopped, 0);
+      b.appendChild(row("VMs", running + " / " + total + " running"));
+      b.appendChild(row("Stopped", stopped, toNum(d.vms_stopped) > 0 ? "warn" : ""));
+      b.appendChild(row("CPU", pct(d.cpu_usage_percent), tone(d.cpu_usage_percent, 80, 95)));
+      b.appendChild(row("Memory", pct(d.memory_usage_percent), tone(d.memory_usage_percent, 80, 95)));
+      var ups = toNum(d.ups_battery_percent);
+      var upsTone = "";
+      if (ups !== null) { upsTone = ups < 20 ? "bad" : (ups < 40 ? "warn" : "ok"); }
+      b.appendChild(row("UPS battery", pct(d.ups_battery_percent), upsTone));
+    });
+  }
+
+  function render(data) {
+    var s = (data && data.sections) || {};
+    var frag = document.createDocumentFragment();
+    frag.appendChild(guestsCard(s.guests));
+    frag.appendChild(updatesCard(s.updates));
+    frag.appendChild(healthCard(s.health));
+    frag.appendChild(hostCard(s.host));
+    frag.appendChild(storageCard(s.storage));
+    frag.appendChild(networkCard(s.network));
+    frag.appendChild(backupsCard(s.backups));
+    frag.appendChild(prometheusCard(s.prometheus));
+    grid.textContent = "";
+    grid.appendChild(frag);
+    note.hidden = true;
+    note.textContent = "";
+    root.classList.remove("ls-failed");
+    updated.textContent = "updated " + clockText(data && data.generated_at);
+    applyBadges(data);
+  }
+
+  function fail() {
+    grid.textContent = "";
+    note.hidden = false;
+    note.textContent = "Live status unavailable — retrying every 30 s.";
+    root.classList.add("ls-failed");
+    updated.textContent = "updated n/a";
+    markUnavailable();
+    if (!lateBadges && document.readyState === "loading") {
+      lateBadges = true;
+      document.addEventListener("DOMContentLoaded", markUnavailable);
+    }
+  }
+
+  function load() {
+    if (busy) { return; }
+    if (typeof fetch !== "function") { fail(); return; }
+    busy = true;
+    var ctrl = null;
+    try {
+      if (typeof AbortController === "function") { ctrl = new AbortController(); }
+    } catch (err) { ctrl = null; }
+    var timer = setTimeout(function () {
+      if (ctrl) { try { ctrl.abort(); } catch (err) {} }
+    }, TIMEOUT_MS);
+    var opts = { cache: "no-store", headers: { "Accept": "application/json" } };
+    if (ctrl) { opts.signal = ctrl.signal; }
+    fetch(ENDPOINT, opts).then(function (res) {
+      if (!res.ok) { throw new Error("HTTP " + res.status); }
+      return res.json();
+    }).then(function (data) {
+      render(data);
+    }).catch(function () {
+      fail();
+    }).then(function () {
+      clearTimeout(timer);
+      busy = false;
+    });
+  }
+
+  load();
+  setInterval(load, POLL_MS);
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) { load(); }
+  });
+})();
+</script>
+</section>
+
+  <section class="group" aria-labelledby="g-infra">
+    <div class="group-head"><h2 id="g-infra">Infrastructure</h2><span class="rule"></span><span class="count">5</span></div>
+    <ul class="grid" role="list">
+      <li class="card" data-vmid="host"><a href="https://pve.homelab.konqi.fyi/">Proxmox VE</a>
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01"/></svg>
+        <span class="card-desc">Virtualization host — LXC and VM management.</span>
+        <span class="chip chip--ok"><span class="dot" aria-hidden="true"></span>online · 200</span>
+        <span data-lxc-status aria-label="Status">checking…</span>
+      </li>
+      <li class="card" data-vmid="host"><a href="https://menux.homelab.konqi.fyi/">ProxMenux</a>
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="var(--card)"/><circle cx="15" cy="12" r="2" fill="var(--card)"/><circle cx="8" cy="18" r="2" fill="var(--card)"/></svg>
+        <span class="card-desc">Helper scripts and tweaks for the Proxmox host.</span>
+        <span class="chip chip--ok"><span class="dot" aria-hidden="true"></span>online · 200</span>
+        <span data-lxc-status aria-label="Status">checking…</span>
+      </li>
+      <li class="card" data-vmid="100"><a href="https://pihole.homelab.konqi.fyi/admin/">Pi-hole</a>
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l7 3v6c0 4.4-3 7.7-7 9-4-1.3-7-4.6-7-9V6l7-3z"/><path d="M9.5 12l1.8 1.8 3.4-3.6"/></svg>
+        <span class="card-desc">Network-wide DNS ad blocking; / redirects to /admin/.</span>
+        <span class="chip chip--ok"><span class="dot" aria-hidden="true"></span>online · 200</span>
+        <span data-lxc-status aria-label="Status">checking…</span>
+      </li>
+      <li class="card card-static" data-vmid="101">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="2.4"/><path d="M12 3.2v2.4M12 18.4v2.4M3.2 12h2.4M18.4 12h2.4M5.8 5.8l1.7 1.7M16.5 16.5l1.7 1.7M18.2 5.8l-1.7 1.7M7.5 16.5l-1.7 1.7"/></svg>
+        <span class="card-title-row"><span class="card-title">Tailscale (CT 101)</span><span class="card-flag">not linked</span></span>
+        <span class="card-desc">VPN node that puts the lab on the tailnet — managed from the Tailscale admin console; no UI served on this host.</span>
+        <span data-lxc-status aria-label="Status">checking…</span>
+      </li>
+      <li class="card" data-vmid="103"><a href="https://syncthing.homelab.konqi.fyi/">Syncthing</a>
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 8h11l-3-3M20 16H9l3 3"/><path d="M15 8l-3 3M9 16l3-3"/></svg>
+        <span class="card-desc">Continuous file sync; also the Samba file server.</span>
+        <span class="chip chip--ok"><span class="dot" aria-hidden="true"></span>online · 200</span>
+        <span data-lxc-status aria-label="Status">checking…</span>
+      </li>
+    </ul>
+  </section>
+
+  <section class="group" aria-labelledby="g-media">
+    <div class="group-head"><h2 id="g-media">Media &amp; Photos</h2><span class="rule"></span><span class="count">2</span></div>
+    <ul class="grid" role="list">
+      <li class="card" data-vmid="106"><a href="https://immich.homelab.konqi.fyi/">Immich</a>
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="M4 17l5-5 3.5 3.5L15 14l5 4"/></svg>
+        <span class="card-desc">Self-hosted photo and video library.</span>
+        <span class="chip chip--ok"><span class="dot" aria-hidden="true"></span>online · 200</span>
+        <span data-lxc-status aria-label="Status">checking…</span>
+      </li>
+      <li class="card" data-vmid="102"><a href="https://motioneye.homelab.konqi.fyi/">MotionEye</a>
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 7h4l2-2h6l2 2h4v12H3z"/><circle cx="12" cy="13" r="3"/></svg>
+        <span class="card-desc">Camera dashboard — offline: CT 102 is stopped.</span>
+        <span class="chip chip--stop"><span class="dot" aria-hidden="true"></span>stopped · 502</span>
+        <span data-lxc-status aria-label="Status">checking…</span>
+      </li>
+    </ul>
+  </section>
+
+  <section class="group" aria-labelledby="g-tools">
+    <div class="group-head"><h2 id="g-tools">Tools</h2><span class="rule"></span><span class="count">4</span></div>
+    <ul class="grid" role="list">
+      <li class="card" data-vmid="105"><a href="https://termix.homelab.konqi.fyi/">Termix</a>
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg>
+        <span class="card-desc">Browser-based SSH console for the lab.</span>
+        <span class="chip chip--ok"><span class="dot" aria-hidden="true"></span>online · 200</span>
+        <span data-lxc-status aria-label="Status">checking…</span>
+      </li>
+      <li class="card card-static" data-vmid="108">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>
+        <span class="card-title-row"><span class="card-title">Capy Dock (CT 108)</span><span class="card-flag">not linked</span></span>
+        <span class="card-desc">Dedicated Capy agent device — connects outbound to a Capy org; no sshd and no open ports on the LAN.</span>
+        <span data-lxc-status aria-label="Status">checking…</span>
+      </li>
+      <li class="card" data-vmid="109"><a href="https://home.homelab.konqi.fyi/">Home Assistant</a>
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+        <span class="card-desc">Home automation, sensors and controls.</span>
+        <span class="chip chip--ok"><span class="dot" aria-hidden="true"></span>online · 200</span>
+        <span data-lxc-status aria-label="Status">checking…</span>
+      </li>
+      <li class="card" data-vmid="104"><a href="https://md.homelab.konqi.fyi/">MD Viewer</a>
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 4h7a3 3 0 0 1 3 3v13a3 3 0 0 0-3-3H4z"/><path d="M20 4h-3a3 3 0 0 0-3 3v13a3 3 0 0 1 3-3h3z"/></svg>
+        <span class="card-desc">Read the lab's markdown docs on the LAN.</span>
+        <span class="chip chip--ok"><span class="dot" aria-hidden="true"></span>online · 200</span>
+        <span data-lxc-status aria-label="Status">checking…</span>
+      </li>
+    </ul>
+  </section>
+
+  <section class="group" aria-labelledby="g-game">
+    <div class="group-head"><h2 id="g-game">Game server</h2><span class="rule"></span><span class="count">1</span></div>
+    <ul class="grid grid--solo" role="list">
+      <li class="card card-static" data-vmid="107">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 8h10a4 4 0 0 1 3.9 3.1l.9 4.2A2.5 2.5 0 0 1 19.3 18l-2.5-2H7.2l-2.5 2a2.5 2.5 0 0 1-2.5-2.7l.9-4.2A4 4 0 0 1 7 8z"/><path d="M8 11v3M6.5 12.5h3M15.5 11.5h.01M17.5 13.5h.01"/></svg>
+        <span class="card-title-row"><span class="card-title">BeamMP (CT 107)</span><span class="card-flag">not linked</span></span>
+        <span class="card-desc">BeamNG.drive multiplayer server · game port 30814 · no web UI.</span>
+        <span class="chip chip--stop"><span class="dot" aria-hidden="true"></span>stopped since 2026-10-31</span>
+        <span data-lxc-status aria-label="Status">checking…</span>
+      </li>
+    </ul>
+  </section>
+
+  <footer>
+    <p><b>Static notes (2026-12-01):</b> Pi-hole sends <code>/</code> to <code>/admin/</code>. MotionEye returns 502 while CT 102 is stopped. BeamMP (CT 107) has been stopped since 2026-10-31 and only serves game port 30814 — no web UI, so it is deliberately unlinked. The other eight linked services return 200.</p>
+    <p>LAN-only at 192.168.1.0/24, with a wildcard Let's Encrypt certificate. The only script is the inline status poller: one same-origin <code>/api/lab-status</code> request every 30 s.</p>
+    <p class="colophon">Theme nocturne · card-grid layout · static HTML, inline CSS + live-status JS</p>
+  </footer>
+</main>
+</body>
+</html>
