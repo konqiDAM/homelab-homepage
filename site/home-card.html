@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-family="card" data-theme="verdant">
+<html lang="en" data-family="card" data-theme="nocturne">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,48 +14,48 @@
 })();
 </script>
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#081512">
+<meta name="theme-color" content="#0b0f14">
 <meta name="description" content="LAN-only index of homelab services with live LXC status.">
-<title>Homelab — services · verdant</title>
+<title>Homelab — services · nocturne</title>
 <link rel="icon" href="data:,">
 <style>
-  /* ===== THEME TOKENS: verdant (deep green / mint-emerald) ===== */
+  /* ===== THEME TOKENS: nocturne (dark blue / slate) ===== */
   :root {
-    --bg: #081512;
+    --bg: #0b0f14;
     --page-bg:
-      radial-gradient(840px 520px at 6% -8%, #123c30 0%, transparent 60%),
-      radial-gradient(640px 420px at 96% 6%, #0e2b24 0%, transparent 58%),
+      radial-gradient(900px 520px at 12% -12%, #17263d 0%, transparent 62%),
       var(--bg);
-    --card: #0f211c;
-    --card-deep: #0c1b17;
-    --card-hi: #14302a;
-    --line: #20423a;
-    --line-hover: #3f7f6c;
-    --rule: linear-gradient(90deg, #2c5a4c, transparent);
-    --text: #e3f3ec;
-    --muted: #95b7aa;
-    --accent: #5fe0b4;
-    --accent-soft: rgba(95, 224, 180, .10);
-    --accent-soft-2: rgba(95, 224, 180, .20);
-    --accent-line: rgba(95, 224, 180, .32);
-    --ok: #b6e07f;
-    --ok-soft: rgba(182, 224, 127, .10);
-    --ok-line: rgba(182, 224, 127, .28);
-    --warn: #e8c56b;
-    --warn-soft: rgba(232, 197, 107, .10);
-    --warn-line: rgba(232, 197, 107, .30);
-    --radius: 18px;
-    --shadow: 0 10px 26px rgba(0, 20, 14, .42);
-    --shadow-hover: 0 18px 38px rgba(0, 24, 16, .55);
-    --icon-size: 38px;
-    --icon-bw: 1px;
-    --icon-pad: 8px;
-    --icon-radius: 50%;
-    --icon-bg: rgba(95, 224, 180, .09);
-    --icon-border: rgba(95, 224, 180, .30);
+    --card: #141c28;
+    --card-deep: #101722;
+    --card-hi: #1a2433;
+    --line: #26313f;
+    --line-hover: #3b5e86;
+    --rule: #26313f;
+    --text: #e7edf5;
+    --muted: #9babbf;
+    --accent: #6cb6ff;
+    --accent-soft: rgba(108, 182, 255, .12);
+    --accent-soft-2: rgba(108, 182, 255, .20);
+    --accent-line: rgba(108, 182, 255, .34);
+    --ok: #4ac77a;
+    --ok-soft: rgba(74, 199, 122, .10);
+    --ok-line: rgba(74, 199, 122, .28);
+    --warn: #e3b341;
+    --warn-soft: rgba(227, 179, 65, .10);
+    --warn-line: rgba(227, 179, 65, .30);
+    --radius: 14px;
+    --shadow: 0 6px 20px rgba(0, 0, 0, .22);
+    --shadow-hover: 0 14px 32px rgba(0, 0, 0, .32);
+    --icon-size: 26px;
+    --icon-bw: 0;
+    --icon-pad: 0;
+    --icon-radius: 0;
+    --icon-bg: transparent;
+    --icon-border: transparent;
     --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
     --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   }
+  /* Theme extras: nocturne keeps the bare 26px glyph and flat group rule. */
   /* ===== END THEME TOKENS ===== */
 
   * { box-sizing: border-box; }
@@ -207,10 +207,7 @@
   }
 
   /* ===== THEME EXTRAS ===== */
-  .kicker::before { content: ""; flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent-line); }
-  h1 { letter-spacing: -.028em; }
-  .group-head h2 { letter-spacing: .14em; }
-  .group-head .count { font: 11px/1.5 var(--mono); letter-spacing: .08em; }
+  /* nocturne: bare icons, flat group rule — no overrides needed. */
 </style>
 </head>
 <body>
@@ -573,7 +570,7 @@
   <header class="masthead">
     <div class="topbar">
       <div class="kicker">Homelab · internal</div>
-      <a class="swap" href="/home-hybrid-verdant.html">
+      <a class="swap" href="/index.html">
         <span class="swap-tag" aria-hidden="true">design</span>
         <span>Switch to the hybrid-grid design</span>
         <svg class="swap-arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5"/></svg>
@@ -584,7 +581,7 @@
 <!-- live-header:start -->
 <section id="live-header" aria-labelledby="live-header-title">
 <style>
-  /* Shared live header: same markup, style and script in all seven pages. */
+  /* Shared live header: same markup, style and script in both pages. */
   #live-header {
     --lh-bg: #0b1018;
     --lh-line: #243040;
@@ -2004,7 +2001,7 @@
   <footer>
     <p><b>Static notes:</b> Pi-hole sends <code>/</code> to <code>/admin/</code>. MotionEye returns 502 while CT 102 is stopped. BeamMP (CT 107) has been stopped since 2026-10-31 and only serves game port 30814 — no web UI, so it is deliberately unlinked. The Tailscale and Capy Dock cards link to their external consoles (off-LAN); BeamMP is the only entry with no UI on the LAN.</p>
     <p>LAN-only at 192.168.1.0/24, with a wildcard Let's Encrypt certificate. The only script is the inline status poller: one same-origin <code>/api/lab-status</code> request every 30 s.</p>
-    <p class="colophon">Theme verdant · card-grid layout · static HTML, inline CSS + live-status JS</p>
+    <p class="colophon">Theme nocturne · card-grid layout · static HTML, inline CSS + live-status JS</p>
   </footer>
 </main>
 </body>

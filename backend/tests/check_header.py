@@ -22,13 +22,26 @@ ROOT = Path(__file__).resolve().parents[2]
 SITE = ROOT / "site"
 FILES = [
     "index.html",
+    "home-card.html",
+]
+
+# The homepage was consolidated to these two pages on 2026-12-02. The per-theme
+# copies were redundant because the in-page theme switcher already provides all
+# three palettes, so any surviving link to them is a dead link.
+REMOVED_FILES = (
     "home-card-nocturne.html",
     "home-card-ember.html",
     "home-card-verdant.html",
     "home-hybrid-nocturne.html",
     "home-hybrid-ember.html",
     "home-hybrid-verdant.html",
-]
+)
+
+# The design-swap pill must bounce only between the two surviving pages.
+SWAP_TARGETS = {
+    "index.html": "/home-card.html",
+    "home-card.html": "/index.html",
+}
 
 LANDMARKS = {
     "https://pve.homelab.konqi.fyi/": "Proxmox VE",
@@ -290,6 +303,24 @@ def check_file(name: str) -> str:
     if text.count('class="swap"') + text.count('class="switch"') != 1:
         fail(f"{name}: design-swap pill must appear exactly once")
 
+    pill_tag = re.search(r'<a\b[^>]*class="(?:swap|switch)"[^>]*>', text)
+    if not pill_tag:
+        fail(f"{name}: design-swap pill anchor not found")
+    else:
+        pill_href = re.search(r'href="([^"]+)"', pill_tag.group(0))
+        expected_target = SWAP_TARGETS.get(name)
+        if not pill_href:
+            fail(f"{name}: design-swap pill has no href")
+        elif expected_target and pill_href.group(1) != expected_target:
+            fail(
+                f"{name}: design-swap pill points at {pill_href.group(1)!r}, "
+                f"expected {expected_target!r}"
+            )
+
+    for removed in REMOVED_FILES:
+        if removed in text:
+            fail(f"{name}: stale reference to removed page {removed}")
+
     theme = THEME_RE.search(text)
     if not theme or not (theme.end() < text.find(header)
                          < text.find('<section id="lab-status"')):
@@ -323,12 +354,12 @@ def main() -> int:
                 ).hexdigest()
 
     if len(set(hashes.values())) > 1:
-        fail("live-header block is not byte-identical across all seven pages")
+        fail("live-header block is not byte-identical across both pages")
     elif hashes:
         print(f"live-header sha256: {next(iter(hashes.values()))}")
 
     if len(set(panel_hashes.values())) > 1:
-        fail("#lab-status panel is not byte-identical across all seven pages")
+        fail("#lab-status panel is not byte-identical across both pages")
     elif panel_hashes:
         print(f"lab-status sha256: {next(iter(panel_hashes.values()))}")
 

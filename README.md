@@ -12,28 +12,21 @@ the web server. Do not put credentials or private configuration in this repo.
 
 | File | Role |
 |---|---|
-| `index.html` | **The live page** — the hybrid-family design in the nocturne theme. This is what `https://homelab.konqi.fyi/` serves. |
-| `home-card-nocturne.html` | Card-family design preview, nocturne theme |
-| `home-card-ember.html` | Card-family design preview, ember theme |
-| `home-card-verdant.html` | Card-family design preview, verdant theme |
-| `home-hybrid-nocturne.html` | Preview twin of the live page (hybrid-family, nocturne theme) |
-| `home-hybrid-ember.html` | Hybrid-family design preview, ember theme |
-| `home-hybrid-verdant.html` | Hybrid-family design preview, verdant theme |
+| `index.html` | **The live page** — the hybrid-grid design. This is what `https://homelab.konqi.fyi/` serves. |
+| `home-card.html` | Card-grid design preview at `https://homelab.konqi.fyi/home-card.html`. |
 
-The six `home-*` files are **theme/design previews**, not the live page. They
-exist so a layout can be opened directly and compared before it is promoted to
-`index.html`. `home-hybrid-nocturne.html` is the preview twin of the live page:
-same design and markup, so the promoted copy can be diffed against it. The live
-page carries one design-swap pill linking to `/home-card-nocturne.html`; apart
-from that pill, nothing in `index.html` links to the previews. Each preview is
-self-contained — it repeats the shared theme switcher and the live-status block,
-so a preview can be opened on its own without pulling in extra assets.
+Both pages are self-contained: each repeats the shared theme switcher and the
+live-status block, so either can be opened on its own without pulling in extra
+assets. One design-swap pill bounces between them — `/` → `/home-card.html` and
+`/home-card.html` → `/` — and nothing else on either page links to the other
+design. There are no per-theme files: the switcher changes the palette in place,
+so a new theme never means a new page.
 
-Two layout families × three themes:
+Two layouts, three themes:
 
-- **card** — compact per-service cards
-- **hybrid** — mixed card/tile layout
-- **nocturne** — dark blue/neutral palette
+- **hybrid** — mixed card/tile layout (`index.html`)
+- **card** — compact per-service cards (`home-card.html`)
+- **nocturne** — dark blue/neutral palette (default)
 - **ember** — warm dark palette
 - **verdant** — deep green palette
 
@@ -94,7 +87,7 @@ LAN vhosts (`pve`, `pihole`, `syncthing`, `motioneye`, `immich`, `termix`,
 plus two **external and off-LAN** consoles: the Tailscale admin console at
 `https://console.tailscale.com/admin/machines` and the Capy Dock console at
 `https://capy.ai/new`. Both are public vendor pages, not lab-hosted vhosts, and
-the only links that leave `*.homelab.konqi.fyi`. On all seven pages, BeamMP
+the only links that leave `*.homelab.konqi.fyi`. On both pages, BeamMP
 (CT 107) is the only unlinked status-only entry with no `href`. All eleven
 targets are public URLs, so linking them from this public repository exposes no
 credentials.
@@ -146,7 +139,7 @@ Notes:
 
 ```
 deploy.sh        safe publisher (backup → upload → verify → HTTP check)
-site/            the seven public HTML files, byte-identical to the live docroot
+site/            the two public HTML files, byte-identical to the live docroot
 README.md        this file
 .gitignore       backups, OS/editor noise, temp files
 ```

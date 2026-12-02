@@ -925,14 +925,14 @@
     <div class="console-bar">
       <span class="brand"><span class="brand-mark" aria-hidden="true"></span>homelab<span class="sep">//</span>konqi.fyi</span>
       <span class="bar-right">
-        <a class="switch" href="/home-card-nocturne.html">Switch to the card-grid design <span class="arrow" aria-hidden="true">→</span></a>
+        <a class="switch" href="/home-card.html">Switch to the card-grid design <span class="arrow" aria-hidden="true">→</span></a>
       </span>
     </div>
 
 <!-- live-header:start -->
 <section id="live-header" aria-labelledby="live-header-title">
 <style>
-  /* Shared live header: same markup, style and script in all seven pages. */
+  /* Shared live header: same markup, style and script in both pages. */
   #live-header {
     --lh-bg: #0b1018;
     --lh-line: #243040;
@@ -2391,7 +2391,7 @@
       <li>BeamMP (CT 107) has been stopped since 2026-10-31 and serves only game port 30814 — no HTTP endpoint, so its entry is deliberately not a link.</li>
       <li>Tailscale (CT 101) and Capy Dock (CT 108) are managed from external consoles off-LAN, so their entries link there; only BeamMP (CT 107) has no UI on the LAN.</li>
       <li>Every vhost is restricted to 192.168.1.0/24; the acme.sh renewal cron runs at 07:23.</li>
-      <li>Theme <b>nocturne</b> (hybrid grid). The same services in the card-grid layout: <code>/home-card-nocturne.html</code>.</li>
+      <li>Theme <b>nocturne</b> by default (hybrid grid); the switcher above applies ember or verdant in place. The same services in the card-grid layout: <code>/home-card.html</code>.</li>
     </ol>
     <p class="colophon"><span>Static HTML · inline CSS · live-status JS</span><span>theme nocturne · homelab.konqi.fyi · edge CT 104</span></p>
   </footer>
