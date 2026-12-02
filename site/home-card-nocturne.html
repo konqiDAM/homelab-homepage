@@ -577,14 +577,14 @@
       </a>
     </div>
     <h1>Services</h1>
-    <p class="lede">A quick map of what runs on the lab. Linked cards open the real service; Tailscale, Capy Dock and BeamMP have no web UI on the LAN and stay plain notes. Each card also carries a live LXC status badge from the lab-status API.</p>
+    <p class="lede">A quick map of what runs on the lab. Linked cards open the real service — Tailscale opens its admin console off-LAN; Capy Dock and BeamMP have no web UI on the LAN and stay plain notes. Each card also carries a live LXC status badge from the lab-status API.</p>
     <div class="facts">
       <span class="fact">LAN only · 192.168.1.0/24</span>
       <span class="fact">Wildcard Let's Encrypt TLS</span>
       <span class="fact">Snapshot: 2026-12-01</span>
-      <span class="fact">9 linked · 3 unlinked</span>
+      <span class="fact">10 linked · 2 unlinked</span>
     </div>
-    <p class="legend"><b>Status chips:</b> “online · 200” = reachable · “stopped · 502” = deliberately down (MotionEye) · “not linked” flag = no UI on the LAN to open (Tailscale, Capy Dock, BeamMP). Every status is spelled out in text, never colour alone. The monospace badge on each card is that guest's live LXC state from <code>/api/lab-status</code>, refreshed every 30 s.</p>
+    <p class="legend"><b>Status chips:</b> “online · 200” = reachable · “stopped · 502” = deliberately down (MotionEye) · “not linked” flag = no UI on the LAN to open (Capy Dock, BeamMP) · “external console” tag = opens the Tailscale admin console off-LAN. Every status is spelled out in text, never colour alone. The monospace badge on each card is that guest's live LXC state from <code>/api/lab-status</code>, refreshed every 30 s.</p>
   </header>
 
 <section id="lab-status" aria-labelledby="lab-status-title">
@@ -1212,10 +1212,9 @@
         <span class="chip chip--ok"><span class="dot" aria-hidden="true"></span>online · 200</span>
         <span data-lxc-status aria-label="Status">checking…</span>
       </li>
-      <li class="card card-static" data-vmid="101">
+      <li class="card" data-vmid="101"><a href="https://console.tailscale.com/admin/machines">Tailscale (CT 101) <span class="card-flag">external console</span></a>
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="2.4"/><path d="M12 3.2v2.4M12 18.4v2.4M3.2 12h2.4M18.4 12h2.4M5.8 5.8l1.7 1.7M16.5 16.5l1.7 1.7M18.2 5.8l-1.7 1.7M7.5 16.5l-1.7 1.7"/></svg>
-        <span class="card-title-row"><span class="card-title">Tailscale (CT 101)</span><span class="card-flag">not linked</span></span>
-        <span class="card-desc">VPN node that puts the lab on the tailnet — managed from the Tailscale admin console; no UI on the LAN.</span>
+        <span class="card-desc">VPN node that puts the lab on the tailnet — managed from the Tailscale admin console (off-LAN).</span>
         <span data-lxc-status aria-label="Status">checking…</span>
       </li>
       <li class="card" data-vmid="103"><a href="https://syncthing.homelab.konqi.fyi/">Syncthing</a>
@@ -1289,7 +1288,7 @@
   </section>
 
   <footer>
-    <p><b>Static notes (2026-12-01):</b> Pi-hole sends <code>/</code> to <code>/admin/</code>. MotionEye returns 502 while CT 102 is stopped. BeamMP (CT 107) has been stopped since 2026-10-31 and only serves game port 30814 — no web UI, so it is deliberately unlinked. The other eight linked services return 200.</p>
+    <p><b>Static notes (2026-12-01):</b> Pi-hole sends <code>/</code> to <code>/admin/</code>. MotionEye returns 502 while CT 102 is stopped. BeamMP (CT 107) has been stopped since 2026-10-31 and only serves game port 30814 — no web UI, so it is deliberately unlinked. The other eight LAN services return 200; the Tailscale card links to the external admin console.</p>
     <p>LAN-only at 192.168.1.0/24, with a wildcard Let's Encrypt certificate. The only script is the inline status poller: one same-origin <code>/api/lab-status</code> request every 30 s.</p>
     <p class="colophon">Theme nocturne · card-grid layout · static HTML, inline CSS + live-status JS</p>
   </footer>
