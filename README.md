@@ -81,8 +81,8 @@ Update indicators are deliberately limited to real sources:
 - **Host/PVE:** `sections.updates.data.host` from Menux `/api/health/details`
   (`count`, `status`, security/kernel/PVE counts, upstream `checked_at`). The
   header badge is host-only; `✓ host current` requires `status == "OK"` **and**
-  `count == 0`. A missing count (or `UNKNOWN`/`WARNING`) renders "check
-  unavailable", never a false current.
+  `count == 0`. A missing count or `UNKNOWN` renders "check unavailable";
+  `WARNING` with count 0 renders "attention" — never a false current.
 - **ProxMenux:** its own update status, reported as "update reported (version)"
   or "no update reported (last check ≤24 h)" — it has no current-version API.
 - **Immich:** server version vs the latest GitHub release, cached for an hour.
