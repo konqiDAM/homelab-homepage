@@ -65,9 +65,15 @@ endpoint:
 - The tab is also re-polled when it regains focus, so a long-idle tab does not
   show stale state.
 
-Everything else on the page is static markup. The linked services are the other
+Everything else on the page is static markup. Ten entries are links: the nine
 LAN vhosts (`pve`, `pihole`, `syncthing`, `motioneye`, `immich`, `termix`,
-`menux`, `md`, `home`), all under `*.homelab.konqi.fyi`.
+`menux`, `md`, `home`) — the only service links under `*.homelab.konqi.fyi` —
+plus the Tailscale admin console at
+`https://console.tailscale.com/admin/machines`. That tenth link is **external
+and off-LAN**: a public vendor page, not a lab-hosted vhost, and the only link
+that leaves `*.homelab.konqi.fyi`. BeamMP (CT 107) and Capy Dock (CT 108) stay
+unlinked status-only entries. All ten targets are public URLs, so linking them
+from this public repository exposes no credentials.
 
 ## Deploying safely
 

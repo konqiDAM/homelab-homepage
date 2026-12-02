@@ -370,6 +370,8 @@
     letter-spacing: .1em;
     text-transform: uppercase;
   }
+  /* single-item meta (e.g. the linked CT 101 card) has no left status chip, so keep the ref right-aligned */
+  .grid > li .meta.meta--single { justify-content: flex-end; }
   .status { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
   .dot {
     width: 6px; height: 6px; border-radius: 50%;
@@ -1590,7 +1592,7 @@
         <li data-vmid="101"><a href="https://console.tailscale.com/admin/machines">Tailscale (CT 101)</a>
           <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="2.4"/><path d="M12 3.2v2.4M12 18.4v2.4M3.2 12h2.4M18.4 12h2.4M5.8 5.8l1.7 1.7M16.5 16.5l1.7 1.7M18.2 5.8l-1.7 1.7M7.5 16.5l-1.7 1.7"/></svg></span>
           <p class="desc">VPN node that puts the lab on the tailnet — managed from the Tailscale admin console (off-LAN).</p>
-          <div class="meta"><span class="ref">ct 101 · external console</span></div>
+          <div class="meta meta--single"><span class="ref">ct 101 · external console</span></div>
           <span data-lxc-status aria-label="Status">checking…</span>
         </li>
       </ul>
