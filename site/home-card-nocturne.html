@@ -15,7 +15,7 @@
 </script>
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0b0f14">
-<meta name="description" content="LAN-only index of homelab services with hand-checked static statuses.">
+<meta name="description" content="LAN-only index of homelab services with live LXC status.">
 <title>Homelab — services · nocturne</title>
 <link rel="icon" href="data:,">
 <style>
@@ -576,16 +576,661 @@
         <svg class="swap-arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5"/></svg>
       </a>
     </div>
-    <h1>Services</h1>
-    <p class="lede">A quick map of what runs on the lab. Linked cards open the real service — Tailscale opens its admin console off-LAN; Capy Dock and BeamMP have no web UI on the LAN and stay plain notes. Each card also carries a live LXC status badge from the lab-status API.</p>
-    <div class="facts">
-      <span class="fact">LAN only · 192.168.1.0/24</span>
-      <span class="fact">Wildcard Let's Encrypt TLS</span>
-      <span class="fact">Snapshot: 2026-12-01</span>
-      <span class="fact">10 linked · 2 unlinked</span>
-    </div>
-    <p class="legend"><b>Status chips:</b> “online · 200” = reachable · “stopped · 502” = deliberately down (MotionEye) · “not linked” flag = no UI on the LAN to open (Capy Dock, BeamMP) · “external console” tag = opens the Tailscale admin console off-LAN. Every status is spelled out in text, never colour alone. The monospace badge on each card is that guest's live LXC state from <code>/api/lab-status</code>, refreshed every 30 s.</p>
   </header>
+
+<!-- live-header:start -->
+<section id="live-header" aria-labelledby="live-header-title">
+<style>
+  /* Shared live header: same markup, style and script in all seven pages. */
+  #live-header {
+    --lh-bg: #0b1018;
+    --lh-line: #243040;
+    --lh-text: #e6edf6;
+    --lh-muted: #9bacc0;
+    --lh-dim: #7d8ea3;
+    --lh-ok: #4ac77a;
+    --lh-amber: #e3b341;
+    box-sizing: border-box;
+    margin: 0 0 22px;
+    padding: 15px 18px 14px;
+    border: 1px solid var(--lh-line);
+    border-radius: 14px;
+    background: var(--lh-bg);
+    color: var(--lh-text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 13px;
+    line-height: 1.4;
+    text-align: left;
+  }
+  #live-header *,
+  #live-header *::before,
+  #live-header *::after { box-sizing: border-box; }
+  html[data-family="hybrid"] #live-header {
+    margin: 0;
+    padding: 14px 20px 15px;
+    border: 0;
+    border-top: 1px solid var(--lh-line);
+    border-radius: 0;
+    background: transparent;
+  }
+  html[data-family="card"] #live-header { margin: 18px 0 0; }
+  #live-header .lh-top {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 6px 18px;
+  }
+  #live-header .lh-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    white-space: nowrap;
+  }
+  #live-header .lh-title { font-weight: 700; letter-spacing: -.01em; }
+  #live-header .lh-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font: 700 9.5px/1 ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--lh-dim);
+  }
+  #live-header .lh-live-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--lh-dim);
+  }
+  #live-header .lh-live[data-live="on"] { color: #8fe3ae; }
+  #live-header .lh-live[data-live="on"] .lh-live-dot {
+    background: var(--lh-ok);
+    box-shadow: 0 0 0 3px rgba(74, 199, 122, .14);
+  }
+  #live-header .lh-summary {
+    min-width: 0;
+    min-height: 38px;
+    display: grid;
+    grid-template-rows: 18px 18px;
+    align-content: start;
+    row-gap: 2px;
+  }
+  #live-header .lh-counts,
+  #live-header .lh-stopped {
+    margin: 0;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  #live-header .lh-counts { color: var(--lh-text); font-weight: 600; }
+  #live-header .lh-stopped { color: var(--lh-muted); font-size: 12px; }
+  #live-header .lh-updates {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    min-width: 0;
+  }
+  #live-header .lh-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 9px;
+    border: 1px solid #3a4757;
+    border-radius: 999px;
+    background: #0f1620;
+    color: #b8c6d6;
+    font: 600 10.5px/1.3 ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    letter-spacing: .04em;
+    white-space: nowrap;
+  }
+  #live-header .lh-badge[data-tone="warn"] {
+    color: #f0c05a;
+    border-color: #6b5420;
+    background: rgba(227, 179, 65, .10);
+  }
+  #live-header .lh-badge[data-tone="calm"] { color: #c3cfdd; }
+  #live-header .lh-badge[data-tone="off"] { color: #9aa8b8; border-style: dotted; }
+  #live-header .lh-badge[data-tone="ok"] { color: #8fe3ae; border-color: #2f6f4a; }
+  #live-header .lh-checked {
+    font: 9.5px/1.3 ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--lh-dim);
+    white-space: nowrap;
+  }
+  #live-header .lh-pods {
+    list-style: none;
+    margin: 10px 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-auto-rows: 26px;
+    gap: 6px 8px;
+    min-height: 58px;
+    align-content: start;
+  }
+  #live-header .lh-pod {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    height: 26px;
+    padding: 0 6px;
+    overflow: hidden;
+    border: 1px solid #2a3543;
+    border-radius: 7px;
+    background: #0d141d;
+    color: #93a4b8;
+    font: 600 10px/1 ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    letter-spacing: .02em;
+    white-space: nowrap;
+  }
+  #live-header .lh-pod-dot {
+    flex: 0 0 auto;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #6b7a8c;
+  }
+  #live-header .lh-pod-num { flex: 0 0 auto; color: #aebccd; }
+  #live-header .lh-pod-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 500;
+  }
+  #live-header .lh-pod-mark {
+    display: none;
+    flex: 0 0 auto;
+    margin-left: auto;
+    color: var(--lh-amber);
+    font-size: 9px;
+  }
+  #live-header .lh-pod[data-state="running"] { color: #8fe3ae; border-color: #2f6f4a; }
+  #live-header .lh-pod[data-state="running"] .lh-pod-dot { background: var(--lh-ok); }
+  #live-header .lh-pod[data-state="stopped"] {
+    color: #f0c05a;
+    border-color: #6b5420;
+    border-style: dashed;
+  }
+  #live-header .lh-pod[data-state="stopped"] .lh-pod-dot {
+    background: transparent;
+    border-radius: 1px;
+    box-shadow: inset 0 0 0 2px #f0c05a;
+  }
+  #live-header .lh-pod[data-state="stopped"] .lh-pod-mark { display: inline; }
+  #live-header .lh-pod[data-state="unknown"] { color: #9aa8b8; border-style: dotted; }
+  #live-header .lh-pod[data-state="unknown"] .lh-pod-dot {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px #9aa8b8;
+  }
+  #live-header .lh-pod:not([data-state="running"]):not([data-state="stopped"]):not([data-state="unknown"]) {
+    color: #b7c6d8;
+    border-color: #46566a;
+  }
+  #live-header .lh-note {
+    margin: 8px 0 0;
+    font-size: 11.5px;
+    color: var(--lh-dim);
+  }
+  #live-header [hidden] { display: none !important; }
+  [data-service-update] {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 8px;
+    border: 1px solid #3a4757;
+    border-radius: 999px;
+    background: #0f1620;
+    color: #9aa8b8;
+    font: 600 10.5px/1.3 ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    letter-spacing: .04em;
+    white-space: nowrap;
+  }
+  [data-service-update][data-tone="warn"] {
+    color: #f0c05a;
+    border-color: #6b5420;
+    background: rgba(227, 179, 65, .10);
+  }
+  [data-service-update][data-tone="ok"] { color: #8fe3ae; border-color: #2f6f4a; }
+  [data-service-update][data-tone="off"] { color: #9aa8b8; border-style: dotted; }
+  html[data-family="card"] .grid > li.card > [data-service-update] { order: 6; margin-top: 0; }
+  html[data-family="hybrid"] .grid > li > [data-service-update] {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-top: 2px;
+  }
+  @media (max-width: 780px) {
+    #live-header .lh-top { grid-template-columns: 1fr; gap: 8px; }
+    #live-header .lh-updates { align-items: flex-start; }
+  }
+  @media (max-width: 640px) {
+    #live-header .lh-pod { justify-content: center; padding: 0 4px; }
+    #live-header .lh-pod-name { display: none; }
+  }
+  @media (max-width: 360px) {
+    #live-header .lh-pod { gap: 3px; padding: 0 2px; font-size: 9px; }
+    #live-header .lh-pod-dot { width: 6px; height: 6px; }
+    #live-header .lh-pod-mark { font-size: 8px; }
+  }
+</style>
+<div class="lh-top">
+  <div class="lh-brand">
+    <span class="lh-title" id="live-header-title">homelab</span>
+    <span class="lh-live" data-live-indicator data-live="off" aria-label="Live guest status unavailable">
+      <span class="lh-live-dot" aria-hidden="true"></span><span>LIVE</span>
+    </span>
+  </div>
+  <div class="lh-summary">
+    <p class="lh-counts" data-live-count title="Guest status">status checking…</p>
+    <p class="lh-stopped" data-live-stopped>Guest states load every 30 s</p>
+  </div>
+  <div class="lh-updates">
+    <span class="lh-badge" data-host-updates data-tone="off">updates checking…</span>
+    <span class="lh-checked" data-host-checked>checked —</span>
+  </div>
+</div>
+<ul class="lh-pods" role="list" aria-label="Expected guests">
+  <li class="lh-pod" data-pod-vmid="100" data-state="unknown" aria-label="CT 100 Pi-hole: status unknown">
+    <span class="lh-pod-dot" aria-hidden="true"></span><span class="lh-pod-num" aria-hidden="true">100</span><span class="lh-pod-name" aria-hidden="true">Pi-hole</span><span class="lh-pod-mark" aria-hidden="true"></span>
+  </li>
+  <li class="lh-pod" data-pod-vmid="101" data-state="unknown" aria-label="CT 101 Tailscale: status unknown">
+    <span class="lh-pod-dot" aria-hidden="true"></span><span class="lh-pod-num" aria-hidden="true">101</span><span class="lh-pod-name" aria-hidden="true">Tailscale</span><span class="lh-pod-mark" aria-hidden="true"></span>
+  </li>
+  <li class="lh-pod" data-pod-vmid="102" data-state="unknown" aria-label="CT 102 MotionEye: status unknown">
+    <span class="lh-pod-dot" aria-hidden="true"></span><span class="lh-pod-num" aria-hidden="true">102</span><span class="lh-pod-name" aria-hidden="true">MotionEye</span><span class="lh-pod-mark" aria-hidden="true"></span>
+  </li>
+  <li class="lh-pod" data-pod-vmid="103" data-state="unknown" aria-label="CT 103 Syncthing: status unknown">
+    <span class="lh-pod-dot" aria-hidden="true"></span><span class="lh-pod-num" aria-hidden="true">103</span><span class="lh-pod-name" aria-hidden="true">Syncthing</span><span class="lh-pod-mark" aria-hidden="true"></span>
+  </li>
+  <li class="lh-pod" data-pod-vmid="104" data-state="unknown" aria-label="CT 104 MD Viewer: status unknown">
+    <span class="lh-pod-dot" aria-hidden="true"></span><span class="lh-pod-num" aria-hidden="true">104</span><span class="lh-pod-name" aria-hidden="true">MD Viewer</span><span class="lh-pod-mark" aria-hidden="true"></span>
+  </li>
+  <li class="lh-pod" data-pod-vmid="105" data-state="unknown" aria-label="CT 105 Termix: status unknown">
+    <span class="lh-pod-dot" aria-hidden="true"></span><span class="lh-pod-num" aria-hidden="true">105</span><span class="lh-pod-name" aria-hidden="true">Termix</span><span class="lh-pod-mark" aria-hidden="true"></span>
+  </li>
+  <li class="lh-pod" data-pod-vmid="106" data-state="unknown" aria-label="CT 106 Immich: status unknown">
+    <span class="lh-pod-dot" aria-hidden="true"></span><span class="lh-pod-num" aria-hidden="true">106</span><span class="lh-pod-name" aria-hidden="true">Immich</span><span class="lh-pod-mark" aria-hidden="true"></span>
+  </li>
+  <li class="lh-pod" data-pod-vmid="107" data-state="unknown" aria-label="CT 107 BeamMP: status unknown">
+    <span class="lh-pod-dot" aria-hidden="true"></span><span class="lh-pod-num" aria-hidden="true">107</span><span class="lh-pod-name" aria-hidden="true">BeamMP</span><span class="lh-pod-mark" aria-hidden="true"></span>
+  </li>
+  <li class="lh-pod" data-pod-vmid="108" data-state="unknown" aria-label="CT 108 Capy Dock: status unknown">
+    <span class="lh-pod-dot" aria-hidden="true"></span><span class="lh-pod-num" aria-hidden="true">108</span><span class="lh-pod-name" aria-hidden="true">Capy Dock</span><span class="lh-pod-mark" aria-hidden="true"></span>
+  </li>
+  <li class="lh-pod" data-pod-vmid="109" data-state="unknown" aria-label="CT 109 Home Assistant: status unknown">
+    <span class="lh-pod-dot" aria-hidden="true"></span><span class="lh-pod-num" aria-hidden="true">109</span><span class="lh-pod-name" aria-hidden="true">Home Assistant</span><span class="lh-pod-mark" aria-hidden="true"></span>
+  </li>
+</ul>
+<p class="lh-note" data-live-note role="status" hidden></p>
+<noscript><p class="lh-note">Live guest status requires JavaScript.</p></noscript>
+<script>
+(function () {
+  "use strict";
+  var root = document.getElementById("live-header");
+  if (!root) { return; }
+  var ENDPOINT = "/api/lab-status";
+  var POLL_MS = 30000;
+  var TIMEOUT_MS = 10000;
+  var busy = false;
+  var late = false;
+  var podsList = root.querySelector(".lh-pods");
+  var countNode = root.querySelector("[data-live-count]");
+  var stoppedNode = root.querySelector("[data-live-stopped]");
+  var liveNode = root.querySelector("[data-live-indicator]");
+  var badgeNode = root.querySelector("[data-host-updates]");
+  var checkedNode = root.querySelector("[data-host-checked]");
+  var noteNode = root.querySelector("[data-live-note]");
+  if (!podsList || !countNode || !stoppedNode || !liveNode || !badgeNode || !checkedNode) {
+    return;
+  }
+
+  function pad2(value) { return (value < 10 ? "0" : "") + value; }
+
+  function toNum(value) {
+    if (value === null || value === undefined || value === "") { return null; }
+    var n = typeof value === "number" ? value : Number(value);
+    return isFinite(n) ? n : null;
+  }
+
+  function dateOf(value) {
+    var n = toNum(value);
+    if (n !== null && n > 0) {
+      var d = new Date(n > 1000000000000 ? n : n * 1000);
+      return isNaN(d.getTime()) ? null : d;
+    }
+    if (typeof value === "string" && value) {
+      var parsed = Date.parse(value);
+      return isNaN(parsed) ? null : new Date(parsed);
+    }
+    return null;
+  }
+
+  function hhmm(value) {
+    var d = dateOf(value);
+    if (!d) { return "n/a"; }
+    return pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+  }
+
+  function stateOf(value) {
+    var text = String(value === null || value === undefined ? "" : value).toLowerCase();
+    if (!text) { return "unknown"; }
+    if (text === "running" || text === "stopped") { return text; }
+    return text.replace(/[^a-z0-9_-]/g, "").slice(0, 20) || "unknown";
+  }
+
+  function makePod(vmid, name) {
+    var li = document.createElement("li");
+    li.className = "lh-pod";
+    li.setAttribute("data-pod-vmid", vmid);
+    li.setAttribute("data-state", "unknown");
+    var dot = document.createElement("span");
+    dot.className = "lh-pod-dot";
+    dot.setAttribute("aria-hidden", "true");
+    var num = document.createElement("span");
+    num.className = "lh-pod-num";
+    num.setAttribute("aria-hidden", "true");
+    num.appendChild(document.createTextNode(vmid));
+    var label = document.createElement("span");
+    label.className = "lh-pod-name";
+    label.setAttribute("aria-hidden", "true");
+    label.appendChild(document.createTextNode(name || ("CT " + vmid)));
+    var mark = document.createElement("span");
+    mark.className = "lh-pod-mark";
+    mark.setAttribute("aria-hidden", "true");
+    li.appendChild(dot);
+    li.appendChild(num);
+    li.appendChild(label);
+    li.appendChild(mark);
+    li.setAttribute("aria-label", "CT " + vmid + (name ? " " + name : "") + ": status unknown");
+    return li;
+  }
+
+  function collectExpected() {
+    var out = {};
+    var owners = document.querySelectorAll("[data-vmid]");
+    var i;
+    var value;
+    for (i = 0; i < owners.length; i++) {
+      value = String(owners[i].getAttribute("data-vmid"));
+      if (/^[0-9]+$/.test(value)) { out[value] = true; }
+    }
+    /* Before the document body has parsed, fall back to the static pods. */
+    if (Object.keys(out).length === 0) {
+      var pods = podsList.querySelectorAll("[data-pod-vmid]");
+      for (i = 0; i < pods.length; i++) {
+        value = String(pods[i].getAttribute("data-pod-vmid"));
+        if (/^[0-9]+$/.test(value)) { out[value] = true; }
+      }
+    }
+    return out;
+  }
+
+  function renderPods(map, ok) {
+    var expected = collectExpected();
+    var key;
+    if (ok) {
+      for (key in map) {
+        if (Object.prototype.hasOwnProperty.call(map, key)) {
+          if (/^[0-9]+$/.test(key)) { expected[key] = true; }
+        }
+      }
+    }
+    var ids = Object.keys(expected).sort(function (a, b) {
+      return Number(a) - Number(b);
+    });
+    var frag = document.createDocumentFragment();
+    var i;
+    for (i = 0; i < ids.length; i++) {
+      var vmid = ids[i];
+      var pod = podsList.querySelector('[data-pod-vmid="' + vmid + '"]');
+      var rec = ok ? map[vmid] : null;
+      if (!pod) {
+        pod = makePod(vmid, rec && rec.name ? rec.name : "");
+      }
+      var state = "unknown";
+      if (ok && rec && rec.status) { state = rec.status; }
+      var nameNode = pod.querySelector(".lh-pod-name");
+      var name = nameNode ? nameNode.textContent : (rec && rec.name ? rec.name : "");
+      var label = "CT " + vmid + (name ? " " + name : "") + ": " + state;
+      pod.setAttribute("data-state", state);
+      pod.setAttribute("aria-label", label);
+      pod.setAttribute("title", label);
+      var mark = pod.querySelector(".lh-pod-mark");
+      if (mark) { mark.textContent = state === "stopped" ? "\u25B2" : ""; }
+      frag.appendChild(pod);
+    }
+    podsList.textContent = "";
+    podsList.appendChild(frag);
+    return { ids: ids, total: ids.length };
+  }
+
+  function renderGuests(section) {
+    var ok = !!(section && section.ok === true && section.data &&
+      Array.isArray(section.data.guests));
+    var map = {};
+    var running = 0;
+    var stopped = [];
+    var others = {};
+    var i;
+    if (ok) {
+      var arr = section.data.guests;
+      for (i = 0; i < arr.length; i++) {
+        var guest = arr[i] || {};
+        var vmid = String(guest.vmid);
+        if (!/^[0-9]+$/.test(vmid)) { continue; }
+        var state = stateOf(guest.status);
+        var name = guest.name ? String(guest.name) : "";
+        map[vmid] = { status: state, name: name };
+        if (state === "running") {
+          running++;
+        } else if (state === "stopped") {
+          stopped.push(name || ("CT " + vmid));
+        } else if (state !== "unknown") {
+          others[state] = (others[state] || 0) + 1;
+        }
+      }
+    }
+
+    var listed = renderPods(map, ok);
+    var unknown = 0;
+    if (ok) {
+      for (i = 0; i < listed.ids.length; i++) {
+        var rec = map[listed.ids[i]];
+        if (!rec || rec.status === "unknown") { unknown++; }
+      }
+    }
+
+    if (!ok) {
+      countNode.textContent = "status unavailable";
+      countNode.title = "Guest status unavailable";
+      countNode.setAttribute("aria-label", "status unavailable");
+      stoppedNode.textContent = "Guest status could not be loaded.";
+      stoppedNode.title = "";
+      stoppedNode.setAttribute("aria-label", "Guest status could not be loaded.");
+      liveNode.setAttribute("data-live", "off");
+      liveNode.setAttribute("aria-label", "Live guest status unavailable");
+      if (noteNode) {
+        noteNode.hidden = false;
+        noteNode.textContent = "Guest status unavailable — retrying every 30 s.";
+      }
+      return;
+    }
+
+    var parts = [
+      pad2(running) + " / " + pad2(listed.total) + " running",
+      pad2(stopped.length) + " stopped"
+    ];
+    var otherKeys = Object.keys(others).sort();
+    for (i = 0; i < otherKeys.length; i++) {
+      parts.push(pad2(others[otherKeys[i]]) + " " + otherKeys[i]);
+    }
+    if (unknown > 0) { parts.push(pad2(unknown) + " unknown"); }
+    var summary = parts.join(" · ");
+    countNode.textContent = summary;
+    countNode.title = summary;
+    countNode.setAttribute("aria-label", summary);
+    var names = stopped.length ? "stopped: " + stopped.join(", ") : "no stopped guests";
+    stoppedNode.textContent = names;
+    stoppedNode.title = names;
+    stoppedNode.setAttribute("aria-label", names);
+    liveNode.setAttribute("data-live", "on");
+    liveNode.setAttribute("aria-label", "Live guest status current");
+    if (noteNode) {
+      noteNode.hidden = true;
+      noteNode.textContent = "";
+    }
+  }
+
+  function setChip(service, tone, text, detail) {
+    var nodes = document.querySelectorAll('[data-service-update="' + service + '"]');
+    var spoken = text.replace("⬆ ", "").replace("✓ ", "");
+    var i;
+    for (i = 0; i < nodes.length; i++) {
+      nodes[i].setAttribute("data-tone", tone);
+      nodes[i].textContent = text;
+      nodes[i].setAttribute("aria-label",
+        detail ? spoken + " — " + detail : spoken);
+      if (detail) {
+        nodes[i].setAttribute("title", text + " — " + detail);
+      } else {
+        nodes[i].removeAttribute("title");
+      }
+    }
+  }
+
+  function renderUpdates(section) {
+    var data = section && section.data ? section.data : null;
+    var sectionOk = !!(section && section.ok === true);
+    var host = (data && data.host) || {};
+    var hostOk = sectionOk && host.ok === true;
+    var count = toNum(host.count);
+    var status = host.status ? String(host.status).toUpperCase() : "";
+    var tone = "off";
+    var text = "check unavailable";
+
+    if (hostOk) {
+      if (count !== null && count > 0) {
+        tone = "warn";
+        text = count + " host updates";
+      } else if (status === "OK") {
+        tone = "calm";
+        text = "✓ host current";
+      } else if (status === "WARNING" || status === "WARN") {
+        tone = "warn";
+        text = "attention";
+      } else {
+        tone = "off";
+        text = "check unavailable";
+      }
+      checkedNode.textContent = "checked " + hhmm(host.checked_at);
+    } else {
+      tone = "off";
+      text = "— updates unavailable";
+      checkedNode.textContent = "checked n/a";
+    }
+    badgeNode.setAttribute("data-tone", tone);
+    badgeNode.textContent = text;
+    badgeNode.setAttribute("aria-label",
+      text.replace("⬆ ", "").replace("✓ ", ""));
+
+    var services = (data && data.services) || {};
+    var pm = services.proxmenux || {};
+    if (pm.ok === true) {
+      var fetched = "feeder fetch " + hhmm(pm.fetched_at) + "; upstream check ≤24 h";
+      if (pm.reported === true) {
+        setChip("proxmenux", "warn",
+          pm.latest ? "⬆ update reported (" + pm.latest + ")" : "⬆ update reported",
+          fetched);
+      } else {
+        setChip("proxmenux", "ok", "no update reported", fetched);
+      }
+    } else {
+      setChip("proxmenux", "off", "check unavailable", "");
+    }
+
+    if (hostOk && count !== null && count > 0) {
+      setChip("pve", "warn", "⬆ " + count + " host updates",
+        "Menux checked " + hhmm(host.checked_at));
+    } else if (hostOk && status === "OK") {
+      setChip("pve", "ok", "✓ current", "Menux checked " + hhmm(host.checked_at));
+    } else {
+      setChip("pve", "off", "check unavailable",
+        hostOk ? "Menux status " + (status || "unknown") : "");
+    }
+
+    var immich = services.immich || {};
+    if (immich.ok === true) {
+      var fetchedAt = "feeder fetch " + hhmm(immich.fetched_at);
+      if (immich.available === true) {
+        setChip("immich", "warn", "⬆ update available",
+          fetchedAt + "; " + (immich.current || "?") + " → " + (immich.latest || "?"));
+      } else {
+        setChip("immich", "ok", "✓ current", fetchedAt);
+      }
+    } else {
+      setChip("immich", "off", "check unavailable", "");
+    }
+  }
+
+  function fail() {
+    renderGuests(null);
+    checkedNode.textContent = "checked n/a";
+    badgeNode.setAttribute("data-tone", "off");
+    badgeNode.textContent = "— updates unavailable";
+    badgeNode.setAttribute("aria-label", "updates unavailable");
+    setChip("proxmenux", "off", "check unavailable", "");
+    setChip("pve", "off", "check unavailable", "");
+    setChip("immich", "off", "check unavailable", "");
+    if (!late && document.readyState === "loading") {
+      late = true;
+      document.addEventListener("DOMContentLoaded", function () { renderGuests(null); });
+    }
+  }
+
+  function load() {
+    if (busy) { return; }
+    if (typeof fetch !== "function") { fail(); return; }
+    busy = true;
+    var ctrl = null;
+    try {
+      if (typeof AbortController === "function") { ctrl = new AbortController(); }
+    } catch (err) { ctrl = null; }
+    var timer = setTimeout(function () {
+      if (ctrl) { try { ctrl.abort(); } catch (err) {} }
+    }, TIMEOUT_MS);
+    var opts = { cache: "no-store", headers: { "Accept": "application/json" } };
+    if (ctrl) { opts.signal = ctrl.signal; }
+    fetch(ENDPOINT, opts).then(function (res) {
+      if (!res.ok) { throw new Error("HTTP " + res.status); }
+      return res.json();
+    }).then(function (data) {
+      var sections = (data && data.sections) || {};
+      renderGuests(sections.guests);
+      renderUpdates(sections.updates);
+    }).catch(function () {
+      fail();
+    }).then(function () {
+      clearTimeout(timer);
+      busy = false;
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", load);
+  } else {
+    load();
+  }
+  setInterval(load, POLL_MS);
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) { load(); }
+  });
+})();
+</script>
+</section>
+<!-- live-header:end -->
 
 <section id="lab-status" aria-labelledby="lab-status-title">
 <style>
@@ -835,9 +1480,15 @@
   }
 
   function clockText(epochSeconds) {
+    var d = null;
     var n = toNum(epochSeconds);
-    if (n === null || n <= 0) { return "n/a"; }
-    var d = new Date(n * 1000);
+    if (n !== null && n > 0) {
+      d = new Date(n * 1000);
+    } else if (typeof epochSeconds === "string" && epochSeconds) {
+      var parsed = Date.parse(epochSeconds);
+      if (!isNaN(parsed)) { d = new Date(parsed); }
+    }
+    if (!d || isNaN(d.getTime())) { return "n/a"; }
     function pad(v) { return (v < 10 ? "0" : "") + v; }
     return pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
   }
@@ -961,37 +1612,65 @@
 
   function updatesCard(section) {
     return card("Updates", section, function (b, d) {
-      var pm = d.proxmenux || {};
-      var pmText = "n/a";
-      var pmTone = "";
-      if (pm.update_available === true) {
-        pmTone = "warn";
-        if (pm.stable === true) {
-          pmText = "available · stable " + nz(pm.stable_version);
-        } else if (pm.beta === true) {
-          pmText = "available · beta " + nz(pm.beta_version);
-        } else {
-          pmText = "available";
+      var host = d.host || {};
+      var hostText = "unavailable";
+      var hostTone = "";
+      var hostCount = toNum(host.count);
+      if (host.ok === true) {
+        var hostStatus = nz(host.status);
+        hostText = hostStatus;
+        if (hostCount !== null) {
+          hostText = hostStatus + " \u00b7 " + num(host.count, 0) + " pending";
         }
-      } else if (pm.update_available === false) {
-        pmText = "up to date";
-        pmTone = "ok";
+        if (hostStatus === "OK") {
+          hostTone = hostCount !== null && hostCount > 0 ? "warn" : "ok";
+        } else if (hostStatus === "WARNING" || hostStatus === "WARN") {
+          hostTone = "warn";
+        } else {
+          hostTone = "";
+        }
+      }
+      b.appendChild(row("Host updates", hostText, hostTone));
+      b.appendChild(row("Host checked",
+        host.ok === true ? clockText(host.checked_at) : "n/a"));
+
+      var services = d.services || {};
+      var pm = services.proxmenux || {};
+      var pmText = "unavailable";
+      var pmTone = "";
+      if (pm.ok === true) {
+        if (pm.reported === true) {
+          pmText = pm.latest ? "reported \u00b7 stable " + nz(pm.latest) : "reported";
+          pmTone = "warn";
+        } else {
+          pmText = "no update reported";
+          pmTone = "ok";
+        }
       }
       b.appendChild(row("ProxMenux", pmText, pmTone));
 
-      var pve = d.pve_update || {};
-      var pveText = nz(pve.state);
+      var im = services.immich || {};
+      var imText = "unavailable";
+      var imTone = "";
+      if (im.ok === true) {
+        if (im.available === true) {
+          imText = nz(im.current) + " \u2192 " + nz(im.latest);
+          imTone = "warn";
+        } else {
+          imText = "current \u00b7 " + nz(im.current);
+          imTone = "ok";
+        }
+      }
+      b.appendChild(row("Immich", imText, imTone));
+
+      var pve = services.pve || {};
+      var pveText = pve.ok === true ? nz(pve.state) : "unavailable";
       var pveTone = "";
-      if (pveText === "running" || pveText === "started") { pveTone = "warn"; }
-      if (pveText === "failed" || pveText === "error") { pveTone = "bad"; }
-      if (pve.exit_code !== null && pve.exit_code !== undefined && pve.exit_code !== "") {
-        pveText = pveText + " · exit " + nz(pve.exit_code);
+      if (pve.ok === true) {
+        if (pveText === "running" || pveText === "started") { pveTone = "warn"; }
+        if (pveText === "failed" || pveText === "error") { pveTone = "bad"; }
       }
       b.appendChild(row("PVE update", pveText, pveTone));
-
-      var errCount = toNum(d.health_update_errors);
-      b.appendChild(row("Update errors", num(d.health_update_errors, 0),
-        errCount !== null && errCount > 0 ? "warn" : (errCount === 0 ? "ok" : "")));
     });
   }
 
@@ -1194,16 +1873,18 @@
   <section class="group" aria-labelledby="g-infra">
     <div class="group-head"><h2 id="g-infra">Infrastructure</h2><span class="rule"></span><span class="count">5</span></div>
     <ul class="grid" role="list">
-      <li class="card" data-vmid="host"><a href="https://pve.homelab.konqi.fyi/">Proxmox VE</a>
+      <li class="card" data-vmid="host" data-update="pve"><a href="https://pve.homelab.konqi.fyi/">Proxmox VE</a>
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01"/></svg>
         <span class="card-desc">Virtualization host — LXC and VM management.</span>
         <span class="chip chip--ok"><span class="dot" aria-hidden="true"></span>online · 200</span>
+        <span class="lh-chip" data-service-update="pve" data-tone="off">checking…</span>
         <span data-lxc-status aria-label="Status">checking…</span>
       </li>
-      <li class="card" data-vmid="host"><a href="https://menux.homelab.konqi.fyi/">ProxMenux</a>
+      <li class="card" data-vmid="host" data-update="proxmenux"><a href="https://menux.homelab.konqi.fyi/">ProxMenux</a>
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="var(--card)"/><circle cx="15" cy="12" r="2" fill="var(--card)"/><circle cx="8" cy="18" r="2" fill="var(--card)"/></svg>
         <span class="card-desc">Helper scripts and tweaks for the Proxmox host.</span>
         <span class="chip chip--ok"><span class="dot" aria-hidden="true"></span>online · 200</span>
+        <span class="lh-chip" data-service-update="proxmenux" data-tone="off">checking…</span>
         <span data-lxc-status aria-label="Status">checking…</span>
       </li>
       <li class="card" data-vmid="100"><a href="https://pihole.homelab.konqi.fyi/admin/">Pi-hole</a>
@@ -1229,10 +1910,11 @@
   <section class="group" aria-labelledby="g-media">
     <div class="group-head"><h2 id="g-media">Media &amp; Photos</h2><span class="rule"></span><span class="count">2</span></div>
     <ul class="grid" role="list">
-      <li class="card" data-vmid="106"><a href="https://immich.homelab.konqi.fyi/">Immich</a>
+      <li class="card" data-vmid="106" data-update="immich"><a href="https://immich.homelab.konqi.fyi/">Immich</a>
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="M4 17l5-5 3.5 3.5L15 14l5 4"/></svg>
         <span class="card-desc">Self-hosted photo and video library.</span>
         <span class="chip chip--ok"><span class="dot" aria-hidden="true"></span>online · 200</span>
+        <span class="lh-chip" data-service-update="immich" data-tone="off">checking…</span>
         <span data-lxc-status aria-label="Status">checking…</span>
       </li>
       <li class="card" data-vmid="102"><a href="https://motioneye.homelab.konqi.fyi/">MotionEye</a>
@@ -1288,7 +1970,7 @@
   </section>
 
   <footer>
-    <p><b>Static notes (2026-12-01):</b> Pi-hole sends <code>/</code> to <code>/admin/</code>. MotionEye returns 502 while CT 102 is stopped. BeamMP (CT 107) has been stopped since 2026-10-31 and only serves game port 30814 — no web UI, so it is deliberately unlinked. The other eight LAN services return 200; the Tailscale card links to the external admin console.</p>
+    <p><b>Static notes:</b> Pi-hole sends <code>/</code> to <code>/admin/</code>. MotionEye returns 502 while CT 102 is stopped. BeamMP (CT 107) has been stopped since 2026-10-31 and only serves game port 30814 — no web UI, so it is deliberately unlinked. The Tailscale card links to the external admin console.</p>
     <p>LAN-only at 192.168.1.0/24, with a wildcard Let's Encrypt certificate. The only script is the inline status poller: one same-origin <code>/api/lab-status</code> request every 30 s.</p>
     <p class="colophon">Theme nocturne · card-grid layout · static HTML, inline CSS + live-status JS</p>
   </footer>
