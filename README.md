@@ -4,8 +4,9 @@ Versioned copy of the static landing page published at **<https://homelab.konqi.
 on the homelab LAN. The page is plain HTML + CSS + a little inline JavaScript:
 no build step, no framework, no bundler.
 
-This repository is **local only** — it has no remote. It exists so the pages can
-be diffed, reviewed and rolled back outside the web server.
+The repository is published at **<https://github.com/konqiDAM/homelab-homepage>**
+(public). It exists so the pages can be diffed, reviewed and rolled back outside
+the web server. Do not put credentials or private configuration in this repo.
 
 ## Pages
 
