@@ -1,6 +1,7 @@
 """Unit tests for the pure update parsers in labstatus."""
 
 import unittest
+from unittest import mock
 
 import labstatus
 
@@ -177,6 +178,151 @@ class ParseImmichTests(unittest.TestCase):
         self.assertEqual(
             set(result),
             {"ok", "fetched_at", "current", "latest", "available"},
+        )
+
+
+class BuildUpdatesTests(unittest.TestCase):
+    details = {
+        "updates": {
+            "count": 3,
+            "status": "WARNING",
+            "security_count": 1,
+            "kernel_count": 0,
+            "pve_count": 2,
+        },
+        "timestamp": 1764700000,
+    }
+    version = {"major": 3, "minor": 4, "patch": 2}
+
+    def test_valid_details_sets_host_ok_and_keeps_pve_state(self):
+        result = labstatus.build_updates(
+            self.details,
+            {"stable": True, "stable_version": "1.2.9"},
+            {"state": "running", "started_at": 1764700000},
+            self.version,
+            {"tag_name": "v3.5.0"},
+        )
+        self.assertTrue(result["host"]["ok"])
+        self.assertEqual(result["host"]["status"], "WARNING")
+        self.assertEqual(result["host"]["count"], 3)
+        pve = result["services"]["pve"]
+        self.assertTrue(pve["ok"])
+        self.assertEqual(pve["state"], "running")
+        self.assertEqual(pve["count"], 3)
+        self.assertTrue(pve["update_available"])
+        self.assertTrue(result["services"]["proxmenux"]["ok"])
+        self.assertTrue(result["services"]["proxmenux"]["reported"])
+        self.assertTrue(result["services"]["immich"]["ok"])
+        self.assertTrue(result["services"]["immich"]["available"])
+
+    def test_missing_details_never_marks_host_ok(self):
+        result = labstatus.build_updates(
+            None, None, {"state": "idle"}, None, None
+        )
+        self.assertFalse(result["host"]["ok"])
+        self.assertIsNone(result["host"]["count"])
+        pve = result["services"]["pve"]
+        self.assertTrue(pve["ok"])
+        self.assertEqual(pve["state"], "idle")
+        self.assertIsNone(pve["update_available"])
+        self.assertIsNone(pve["count"])
+
+    def test_failed_external_sources_leave_host_untouched(self):
+        result = labstatus.build_updates(self.details, None, None, None, None)
+        self.assertTrue(result["host"]["ok"])
+        self.assertEqual(result["host"]["count"], 3)
+        self.assertFalse(result["services"]["immich"]["ok"])
+        self.assertFalse(result["services"]["proxmenux"]["ok"])
+
+    def test_zero_count_is_not_update_available(self):
+        details = {
+            "updates": {"count": 0, "status": "OK"},
+            "timestamp": 1764700000,
+        }
+        result = labstatus.build_updates(details, None, None, None, None)
+        self.assertTrue(result["host"]["ok"])
+        self.assertFalse(result["services"]["pve"]["update_available"])
+        self.assertEqual(result["services"]["pve"]["count"], 0)
+
+    def test_ok_without_count_is_unknown(self):
+        details = {"updates": {"status": "OK"}, "timestamp": 1764700000}
+        result = labstatus.build_updates(details, None, None, None, None)
+        self.assertTrue(result["host"]["ok"])
+        self.assertIsNone(result["services"]["pve"]["update_available"])
+
+    def test_fetched_at_is_a_single_timestamp(self):
+        result = labstatus.build_updates(
+            self.details, {}, {}, self.version, {"tag_name": "v3.4.2"}
+        )
+        stamps = {
+            result["services"][name]["fetched_at"]
+            for name in ("proxmenux", "immich", "pve")
+        }
+        self.assertEqual(len(stamps), 1)
+        self.assertGreater(next(iter(stamps)), 0)
+
+    def test_legacy_keys_are_gone(self):
+        result = labstatus.build_updates(None, None, None, None, None)
+        self.assertEqual(set(result), {"host", "services"})
+        self.assertEqual(
+            set(result["services"]), {"proxmenux", "immich", "pve"}
+        )
+        for legacy in ("proxmenux", "pve_update", "health_update_errors"):
+            self.assertNotIn(legacy, result)
+
+
+class ExternalFetchTests(unittest.TestCase):
+    def setUp(self):
+        labstatus._EXTERNAL_CACHE.clear()
+        labstatus._EXTERNAL_CACHE_AT.clear()
+        labstatus._EXTERNAL_FAILED_AT.clear()
+
+    def tearDown(self):
+        labstatus._EXTERNAL_CACHE.clear()
+        labstatus._EXTERNAL_CACHE_AT.clear()
+        labstatus._EXTERNAL_FAILED_AT.clear()
+
+    def test_success_is_cached_across_calls(self):
+        payload = {"major": 3, "minor": 4, "patch": 2}
+        with mock.patch.object(
+            labstatus, "_http_get_external", return_value=payload
+        ) as getter:
+            first = labstatus.fetch_immich_version()
+            second = labstatus.fetch_immich_version()
+        self.assertEqual(first, payload)
+        self.assertEqual(second, payload)
+        self.assertEqual(getter.call_count, 1)
+
+    def test_failure_is_never_cached_as_success(self):
+        with mock.patch.object(
+            labstatus, "_http_get_external", return_value=None
+        ) as getter:
+            self.assertIsNone(labstatus.fetch_immich_version())
+            self.assertIsNone(labstatus.fetch_immich_version())
+        # First call probes, the failure backoff suppresses the immediate retry.
+        self.assertEqual(getter.call_count, 1)
+        self.assertNotIn("immich_version", labstatus._EXTERNAL_CACHE)
+
+    def test_github_uses_vendor_accept_header(self):
+        release = {"tag_name": "v3.5.0"}
+        with mock.patch.object(
+            labstatus, "_http_get_external", return_value=release
+        ) as getter:
+            self.assertEqual(labstatus.fetch_github_latest(), release)
+        args, kwargs = getter.call_args
+        self.assertEqual(args[0], labstatus.GITHUB_LATEST_URL)
+        self.assertEqual(
+            kwargs["headers"]["Accept"], "application/vnd.github+json"
+        )
+
+    def test_immich_url_is_fixed_http_host(self):
+        with mock.patch.object(
+            labstatus, "_http_get_external", return_value={"major": 3}
+        ) as getter:
+            labstatus.fetch_immich_version()
+        self.assertEqual(
+            getter.call_args[0][0],
+            "http://192.168.1.17:2283/api/server/version",
         )
 
 

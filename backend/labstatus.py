@@ -6,10 +6,13 @@ Security invariants enforced here:
     $CREDENTIALS_DIRECTORY/menux (systemd LoadCredential). There is no
     fallback path and the value is never printed, logged, echoed, or
     returned to clients.
-  * Exactly one anonymous and eleven authenticated GET endpoints are
+  * Exactly one anonymous and twelve authenticated Menux GET endpoints are
     called; every response is field-whitelisted before it is stored.
-  * Upstream TLS is verified against the PVE cluster CA and the connection
-    is made to the node IP directly, never through a public vhost.
+  * Menux upstream TLS is verified against the PVE cluster CA and the
+    connection is made to the node IP directly, never through a public vhost.
+    Two additional fixed-host reads (Immich version, GitHub latest release)
+    use default CA verification, never follow redirects, and only parsed
+    numbers/tags leave this module.
 """
 
 import json
@@ -36,9 +39,17 @@ TIMEOUT = (3, 8)          # every upstream request, connect/read
 REFRESH_INTERVAL = 30     # seconds between refresh-cycle starts
 FRESH_FOR = 90            # a section older than this is served as ok:false
 AUTH_BACKOFF = 300        # pause a path after 401/403 (no retry storm)
-MAX_WORKERS = 12
+MAX_WORKERS = 14          # 12 Menux jobs + 2 external fetches
 MAX_BODY = 4 * 1024 * 1024
 MAX_LIST = 5000
+
+# Fixed-host external sources. No redirects, no proxy env, default CA.
+IMMICH_VERSION_URL = "http://192.168.1.17:2283/api/server/version"
+GITHUB_LATEST_URL = (
+    "https://api.github.com/repos/immich-app/immich/releases/latest"
+)
+EXTERNAL_CACHE_TTL = 3600       # successful Immich/GitHub reads
+EXTERNAL_FAIL_BACKOFF = 600     # do not hammer a failing upstream
 
 # Exact-path allowlist. No prefixes, no other routes, no writes.
 PATH_VMS = "/api/vms"
@@ -53,6 +64,7 @@ PATH_STORAGE = "/api/storage/summary"
 PATH_NETWORK = "/api/network/summary"
 PATH_BACKUPS = "/api/backups"
 PATH_BACKUP_STORAGES = "/api/backup-storages"
+PATH_HEALTH_DETAILS = "/api/health/details"
 
 SECTION_ORDER = (
     "guests", "updates", "host", "health",
@@ -93,6 +105,10 @@ _RECORDS = {
     name: {"data": None, "fetched_at": None, "ok": False}
     for name in SECTION_ORDER
 }
+_EXTERNAL_CACHE = {}
+_EXTERNAL_CACHE_AT = {}
+_EXTERNAL_FAILED_AT = {}
+_EXTERNAL_LOCK = threading.Lock()
 _EXECUTOR = ThreadPoolExecutor(max_workers=MAX_WORKERS, thread_name_prefix="fetch")
 
 
@@ -248,6 +264,109 @@ def _get_text(path, auth=True):
         return None
 
 
+def _http_get_external(url, headers=None):
+    """GET a fixed external URL; parse JSON or return None.
+
+    Deliberately separate from `_http_get`: no BASE_URL, no PVE CA bundle.
+    Uses the system trust store, ignores proxy environment variables and
+    never follows redirects. Only status codes and exception class names are
+    logged; request/response headers are never logged.
+    """
+    request_headers = {"Accept": "application/json"}
+    if headers:
+        request_headers.update(headers)
+    try:
+        with requests.Session() as session:
+            session.trust_env = False
+            response = session.get(
+                url,
+                headers=request_headers,
+                allow_redirects=False,
+                timeout=TIMEOUT,
+            )
+    except requests.exceptions.Timeout:
+        log("external GET timeout")
+        return None
+    except Exception as exc:  # class name only: no headers/URLs in messages
+        log("external GET error " + type(exc).__name__)
+        return None
+    status = response.status_code
+    if status != 200:
+        log("external GET status=" + str(status))
+        return None
+    if len(response.content) > MAX_BODY:
+        log("external GET oversized body dropped")
+        return None
+    try:
+        return response.json()
+    except Exception:
+        log("external GET invalid json")
+        return None
+
+
+# --- cached external sources -------------------------------------------------
+
+def _external_lookup(key):
+    """Return (payload, skip): cached payload, or skip after a failure."""
+    now = time.time()
+    with _EXTERNAL_LOCK:
+        cached = _EXTERNAL_CACHE.get(key)
+        stored_at = _EXTERNAL_CACHE_AT.get(key, 0.0)
+        failed_at = _EXTERNAL_FAILED_AT.get(key)
+    if cached is not None and now - stored_at <= EXTERNAL_CACHE_TTL:
+        return cached, False
+    if failed_at is not None and now - failed_at < EXTERNAL_FAIL_BACKOFF:
+        return None, True
+    return None, False
+
+
+def _external_store(key, payload):
+    """Remember a successful payload for one hour; failures only back off."""
+    now = time.time()
+    with _EXTERNAL_LOCK:
+        if payload is None:
+            _EXTERNAL_FAILED_AT[key] = now
+            _EXTERNAL_CACHE.pop(key, None)
+            _EXTERNAL_CACHE_AT.pop(key, None)
+        else:
+            _EXTERNAL_CACHE[key] = payload
+            _EXTERNAL_CACHE_AT[key] = now
+            _EXTERNAL_FAILED_AT.pop(key, None)
+
+
+def _fetch_external(key, url, headers=None):
+    cached, skip = _external_lookup(key)
+    if cached is not None:
+        return cached
+    if skip:
+        return None
+    payload = _http_get_external(url, headers=headers)
+    if isinstance(payload, dict):
+        _external_store(key, payload)
+        return payload
+    _external_store(key, None)
+    return None
+
+
+def fetch_immich_version():
+    """Current Immich version from the fixed LAN host (HTTP, no CA needed)."""
+    return _fetch_external("immich_version", IMMICH_VERSION_URL)
+
+
+def fetch_github_latest():
+    """Latest Immich release tag from GitHub; failures return None + backoff.
+
+    403/429 (rate limit or blocked) are logged by the HTTP helper and are
+    treated like any other failure: no payload is cached, a retry waits for
+    EXTERNAL_FAIL_BACKOFF.
+    """
+    return _fetch_external(
+        "github_latest",
+        GITHUB_LATEST_URL,
+        headers={"Accept": "application/vnd.github+json"},
+    )
+
+
 # --- whitelisted section builders -------------------------------------------
 
 def build_guests(payload):
@@ -390,47 +509,39 @@ def parse_immich(version_payload, release_payload, fetched_at=None):
     return result
 
 
-def build_updates(proxmenux, pve_update, errors_payload):
-    update_count = None
-    if errors_payload is not None:
-        parsed = _parse_errors(errors_payload)
-        if parsed is not None:
-            update_count = parsed[1]
+def build_updates(details, proxmenux, pve_update, immich_version, github_release):
+    """Combine host/PVE update numbers with per-service update chips.
 
-    prox = {
-        "update_available": None,
-        "stable": None,
-        "stable_version": None,
-        "beta": None,
-        "beta_version": None,
-    }
-    if isinstance(proxmenux, dict):
-        flag = proxmenux.get("update_available")
-        if isinstance(flag, dict):
-            prox["stable"] = bool(flag.get("stable"))
-            prox["beta"] = bool(flag.get("beta"))
-            prox["stable_version"] = _str(flag.get("stable_version"), 40)
-            prox["beta_version"] = _str(flag.get("beta_version"), 40)
-            prox["update_available"] = bool(prox["stable"] or prox["beta"])
-        elif isinstance(flag, bool):
-            prox["update_available"] = flag
+    `services` is never blanked by one failing source: each entry carries its
+    own `ok`, and the section-level `ok` is gated only on the Menux
+    /api/health/details fetch by the caller.
+    """
+    now = time.time()
+    host = parse_host_updates(details)
 
-    pve = {
-        "state": None,
-        "started_at": None,
-        "finished_at": None,
-        "exit_code": None,
-    }
+    update_available = None
+    if host["ok"] and host["count"] is not None:
+        update_available = host["count"] > 0
+
+    pve_state = None
     if isinstance(pve_update, dict):
-        pve["state"] = _str(pve_update.get("state"), 32)
-        pve["started_at"] = _timestamp(pve_update.get("started_at"))
-        pve["finished_at"] = _timestamp(pve_update.get("finished_at"))
-        pve["exit_code"] = _int(pve_update.get("exit_code"))
+        pve_state = _str(pve_update.get("state"), 32)
 
     return {
-        "proxmenux": prox,
-        "pve_update": pve,
-        "health_update_errors": update_count,
+        "host": host,
+        "services": {
+            "proxmenux": parse_proxmenux(proxmenux, fetched_at=now),
+            "immich": parse_immich(
+                immich_version, github_release, fetched_at=now
+            ),
+            "pve": {
+                "ok": isinstance(pve_update, dict),
+                "fetched_at": now,
+                "state": pve_state,
+                "update_available": update_available,
+                "count": host["count"],
+            },
+        },
     }
 
 
@@ -692,6 +803,7 @@ def _refresh_once():
         ("system", PATH_SYSTEM, True, "json"),
         ("health", PATH_HEALTH, True, "json"),
         ("health_errors", PATH_HEALTH_ERRORS, True, "json"),
+        ("health_details", PATH_HEALTH_DETAILS, True, "json"),
         ("prometheus", PATH_PROMETHEUS, True, "text"),
         ("storage", PATH_STORAGE, True, "json"),
         ("network", PATH_NETWORK, True, "json"),
@@ -706,6 +818,8 @@ def _refresh_once():
         else:
             future = _EXECUTOR.submit(_get_json, path, auth)
         futures[future] = key
+    futures[_EXECUTOR.submit(fetch_immich_version)] = "immich_version"
+    futures[_EXECUTOR.submit(fetch_github_latest)] = "github_latest"
     try:
         for future in as_completed(futures, timeout=25):
             key = futures[future]
@@ -720,16 +834,15 @@ def _refresh_once():
     guests = build_guests(results.get("vms"))
     _store("guests", guests is not None, guests)
 
+    details = results.get("health_details")
     updates = build_updates(
+        details,
         results.get("update"),
         results.get("pve_update"),
-        results.get("health_errors"),
+        results.get("immich_version"),
+        results.get("github_latest"),
     )
-    updates_ok = (
-        isinstance(results.get("update"), dict)
-        and isinstance(results.get("pve_update"), dict)
-    )
-    _store("updates", updates_ok, updates)
+    _store("updates", isinstance(details, dict), updates)
 
     host = build_host(results.get("system_info"), results.get("system"))
     _store("host", host is not None, host)
