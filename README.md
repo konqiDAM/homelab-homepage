@@ -52,8 +52,8 @@ nothing about it is stored server-side.
 
 ## Live status panel (token-free)
 
-`index.html` renders a "lab status" section that polls a same-origin JSON
-endpoint:
+Every page renders a compact **live header** and a "lab status" section, both
+polling a same-origin JSON endpoint:
 
 - `GET /api/lab-status` — fetched every **30 s**, with a **10 s** timeout,
   `cache: "no-store"` and `Accept: application/json`.
@@ -67,6 +67,23 @@ endpoint:
   retries on the next poll and immediately when the tab becomes visible again.
 - The tab is also re-polled when it regains focus, so a long-idle tab does not
   show stale state.
+
+The **live header** shows one pod per expected guest (union of the page's
+`data-vmid` values and the returned guests), green when running, amber + the
+word "stopped" when down, grey "unknown" when missing. If `sections.guests.ok`
+is not true, every pod is grey and the count line reads "status unavailable" —
+no stale or false counts. Pods use a fixed 5-column grid at narrow widths so the
+header height does not change when a guest stops.
+
+Update indicators are deliberately limited to real sources:
+
+- **Host/PVE:** `sections.updates.data.host` from Menux `/api/health/details`
+  (`count`, `status`, security/kernel/PVE counts, upstream `checked_at`). The
+  header badge is host-only; `✓ host current` requires `status == "OK"`.
+- **ProxMenux:** its own update status, reported as "update reported (version)"
+  or "no update reported (last check ≤24 h)" — it has no current-version API.
+- **Immich:** server version vs the latest GitHub release, cached for an hour.
+- Other cards have no update source and therefore no update chip.
 
 Everything else on the page is static markup. Ten entries are links: the nine
 LAN vhosts (`pve`, `pihole`, `syncthing`, `motioneye`, `immich`, `termix`,
