@@ -406,7 +406,7 @@
   }
   .grid > li.entry--parked .desc { max-width: 74ch; margin-bottom: 12px; }
   /* single-item meta (status-only cards) keeps the reference column right-aligned, matching the linked cards */
-  .grid > li.entry--parked .meta { flex-wrap: wrap; row-gap: 8px; justify-content: flex-end; }
+  .grid > li.entry--parked:not(:only-child) .meta { flex-wrap: wrap; row-gap: 8px; justify-content: flex-end; }
   .grid > li.entry--parked .ref { text-transform: none; letter-spacing: .02em; }
   .nolink {
     display: inline-block;
