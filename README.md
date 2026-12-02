@@ -88,15 +88,15 @@ Update indicators are deliberately limited to real sources:
 - **Immich:** server version vs the latest GitHub release, cached for an hour.
 - Other cards have no update source and therefore no update chip.
 
-Everything else on the page is static markup. Ten entries are links: the nine
+Everything else on the page is static markup. Eleven entries are links: the nine
 LAN vhosts (`pve`, `pihole`, `syncthing`, `motioneye`, `immich`, `termix`,
 `menux`, `md`, `home`) — the only service links under `*.homelab.konqi.fyi` —
-plus the Tailscale admin console at
-`https://console.tailscale.com/admin/machines`. That tenth link is **external
-and off-LAN**: a public vendor page, not a lab-hosted vhost, and the only link
-that leaves `*.homelab.konqi.fyi`. On all seven pages, BeamMP (CT 107) and Capy
-Dock (CT 108) stay unlinked status-only entries with no `href`. All ten targets
-are public URLs, so linking them from this public repository exposes no
+plus two **external and off-LAN** consoles: the Tailscale admin console at
+`https://console.tailscale.com/admin/machines` and the Capy Dock console at
+`https://capy.ai/new`. Both are public vendor pages, not lab-hosted vhosts, and
+the only links that leave `*.homelab.konqi.fyi`. On all seven pages, BeamMP
+(CT 107) is the only unlinked status-only entry with no `href`. All eleven
+targets are public URLs, so linking them from this public repository exposes no
 credentials.
 
 ## Deploying safely

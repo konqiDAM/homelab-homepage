@@ -43,6 +43,11 @@ LANDMARKS = {
 }
 
 TAILSCALE = "https://console.tailscale.com/admin/machines"
+CAPY = "https://capy.ai/new"
+
+# Off-LAN vendor consoles: linked, but not lab-hosted vhosts. They are checked
+# separately so the nine LAN anchors stay pinned to the committed set.
+EXTERNAL = (TAILSCALE, CAPY)
 
 FORBIDDEN_SINKS = (
     "innerHTML",
@@ -104,7 +109,7 @@ def strip_tags(value: str) -> str:
 def lan_anchors(text: str) -> list[tuple[str, str]]:
     found = []
     for href, label in ANCHOR_RE.findall(text):
-        if href == TAILSCALE:
+        if href in EXTERNAL:
             continue
         found.append((href, strip_tags(label)))
     return sorted(found)
@@ -145,10 +150,26 @@ def check_file(name: str) -> str:
     if committed is not None and lan_anchors(committed) != working_anchors:
         fail(f"{name}: LAN anchors differ from HEAD")
 
-    if text.count(f'href="{TAILSCALE}"') != 1:
-        fail(f"{name}: Tailscale external link must appear exactly once")
+    expected_hrefs = set(LANDMARKS) | set(EXTERNAL)
+    actual_hrefs = {href for href, _ in ANCHOR_RE.findall(text)}
+    if actual_hrefs != expected_hrefs:
+        fail(
+            f"{name}: anchor set changed (missing "
+            f"{sorted(expected_hrefs - actual_hrefs)}, unexpected "
+            f"{sorted(actual_hrefs - expected_hrefs)})"
+        )
 
-    for vmid, service in (("107", "BeamMP"), ("108", "Capy Dock")):
+    for href in EXTERNAL:
+        if text.count(f'href="{href}"') != 1:
+            fail(f"{name}: {href} must appear exactly once")
+
+    capy_anchor = re.search(
+        rf'<a\b[^>]*href="{re.escape(CAPY)}"[^>]*>(.*?)</a>', text, re.S
+    )
+    if not capy_anchor or "Capy Dock" not in strip_tags(capy_anchor.group(1)):
+        fail(f"{name}: Capy Dock external anchor label missing")
+
+    for vmid, service in (("107", "BeamMP"),):
         block = re.search(
             rf'<li[^>]*data-vmid="{vmid}"[^>]*>(.*?)</li>', text, re.S
         )
@@ -157,6 +178,15 @@ def check_file(name: str) -> str:
             continue
         if "href=" in block.group(1):
             fail(f"{name}: CT {vmid} ({service}) must not contain an href")
+
+    capy_block = re.search(r'<li[^>]*data-vmid="108"[^>]*>(.*?)</li>', text, re.S)
+    if not capy_block:
+        fail(f"{name}: Capy Dock entry (CT 108) missing")
+    else:
+        if capy_block.group(1).count(f'href="{CAPY}"') != 1:
+            fail(f"{name}: CT 108 (Capy Dock) must link to {CAPY} exactly once")
+        if capy_block.group(1).count("href=") != 1:
+            fail(f"{name}: CT 108 (Capy Dock) must not link anywhere else")
 
     headers = HEADER_RE.findall(text)
     if len(headers) != 1:

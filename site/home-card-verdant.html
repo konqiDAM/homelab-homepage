@@ -1968,9 +1968,8 @@
         <span class="chip chip--ok"><span class="dot" aria-hidden="true"></span>online · 200</span>
         <span data-lxc-status aria-label="Status">checking…</span>
       </li>
-      <li class="card card-static" data-vmid="108">
+      <li class="card" data-vmid="108"><a href="https://capy.ai/new">Capy Dock (CT 108) <span class="card-flag">external console</span></a>
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>
-        <span class="card-title-row"><span class="card-title">Capy Dock (CT 108)</span><span class="card-flag">not linked</span></span>
         <span class="card-desc">Dedicated Capy agent device — connects outbound to a Capy org; no sshd and no open ports on the LAN.</span>
         <span data-lxc-status aria-label="Status">checking…</span>
       </li>
@@ -2003,7 +2002,7 @@
   </section>
 
   <footer>
-    <p><b>Static notes:</b> Pi-hole sends <code>/</code> to <code>/admin/</code>. MotionEye returns 502 while CT 102 is stopped. BeamMP (CT 107) has been stopped since 2026-10-31 and only serves game port 30814 — no web UI, so it is deliberately unlinked. The Tailscale card links to the external admin console.</p>
+    <p><b>Static notes:</b> Pi-hole sends <code>/</code> to <code>/admin/</code>. MotionEye returns 502 while CT 102 is stopped. BeamMP (CT 107) has been stopped since 2026-10-31 and only serves game port 30814 — no web UI, so it is deliberately unlinked. The Tailscale and Capy Dock cards link to their external consoles (off-LAN); BeamMP is the only entry with no UI on the LAN.</p>
     <p>LAN-only at 192.168.1.0/24, with a wildcard Let's Encrypt certificate. The only script is the inline status poller: one same-origin <code>/api/lab-status</code> request every 30 s.</p>
     <p class="colophon">Theme verdant · card-grid layout · static HTML, inline CSS + live-status JS</p>
   </footer>
