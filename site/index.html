@@ -1,5 +1,10 @@
 <!doctype html>
-<html lang="en" data-family="plain" data-theme="nocturne">
+<!--
+  hybrid-grid · nocturne theme
+  Single file: inline CSS + inline SVG only. No JS, no CDN, no external fonts or assets.
+  Sibling theme files use identical markup with a different :root token block.
+-->
+<html lang="en" data-family="hybrid" data-theme="nocturne">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,18 +18,552 @@
   } catch (err) {}
 })();
 </script>
-<title>homelab.konqi.fyi</title>
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#080a0f">
+<meta name="description" content="LAN-only index of nine homelab endpoints behind one wildcard-TLS gateway, plus the stopped BeamMP guest (CT 107).">
+<title>Homelab services · konqi.fyi · nocturne</title>
+<link rel="icon" href="data:,">
 <style>
-  body { font-family: system-ui, sans-serif; background:#111; color:#ddd; margin:0; padding:3rem 1.5rem; }
-  h1 { font-weight:600; font-size:1.6rem; margin:0 0 .3rem; }
-  p.sub { color:#888; margin:0 0 2rem; }
-  ul { list-style:none; padding:0; max-width:520px; }
-  li { margin:.35rem 0; }
-  a { color:#7cb7ff; text-decoration:none; font-size:1.05rem; }
-  a:hover { text-decoration:underline; }
-  .note { color:#666; font-size:.8rem; margin-top:2.5rem; }
-  .svc-off-tag { color:#6a7480; font-size:.78rem; letter-spacing:.04em; white-space:nowrap; }
-  .ext-tag { color:#9aa7b4; font-size:.78rem; letter-spacing:.04em; white-space:nowrap; }
+  :root {
+    /* tokens:start — theme palette (swap this block to retheme) */
+    /* surfaces */
+    --bg: #080a0f;
+    --panel: #0e1219;
+    --panel-deep: #0b0f15;
+    --card-top: #121822;
+    --card-bottom: #0e131b;
+    --console-top: #0f141c;
+    --console-bottom: #0c1016;
+
+    /* borders + hairlines */
+    --line: #222a36;
+    --line-soft: #1a212b;
+
+    /* type */
+    --text: #e6ebf2;
+    --text-2: #b3bdcb;
+    --muted: #8d99a9;
+    --dim: #7b8798;
+
+    /* accent */
+    --accent: #b8a4ff;
+    --accent-ink: #120f1f;
+    --accent-soft: rgba(184, 164, 255, .10);
+    --accent-hover: rgba(184, 164, 255, .16);
+    --accent-line: rgba(184, 164, 255, .22);
+    --accent-line-strong: rgba(184, 164, 255, .55);
+    --accent-hover-line: rgba(184, 164, 255, .42);
+    --accent-glow: rgba(184, 164, 255, .13);
+    --accent-glow-2: rgba(184, 164, 255, 0);
+    --accent-wash: rgba(184, 164, 255, .055);
+    --accent-glow-strong: rgba(184, 164, 255, .70);
+
+    /* status */
+    --ok: #7fd1a0;
+    --ok-soft: rgba(127, 209, 160, .10);
+    --warn: #e6b566;
+    --warn-soft: rgba(230, 181, 102, .07);
+    --warn-line: rgba(230, 181, 102, .26);
+    --warn-line-strong: rgba(230, 181, 102, .45);
+
+    /* tints */
+    --bar-bg: rgba(7, 10, 15, .55);
+    --well-bg: rgba(6, 9, 13, .45);
+    --code-bg: rgba(255, 255, 255, .045);
+    --inset-highlight: rgba(255, 255, 255, .035);
+    --grid-line: rgba(255, 255, 255, .017);
+    /* tokens:end */
+
+    /* geometry + type */
+    --radius: 14px;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html { background: var(--bg); -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    color: var(--text);
+    font: 15px/1.55 var(--sans);
+    background:
+      radial-gradient(1100px 520px at 50% -14%, var(--accent-glow), transparent 62%),
+      radial-gradient(900px 460px at 92% 106%, var(--accent-glow-2), transparent 62%),
+      linear-gradient(var(--grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px),
+      var(--bg);
+    background-size: auto, auto, 44px 44px, 44px 44px, auto;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: var(--accent-soft); color: var(--text); }
+  a { color: var(--accent); text-decoration: none; }
+  a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+
+  .skip {
+    position: absolute; left: 12px; top: -60px;
+    padding: 9px 13px; z-index: 20;
+    background: var(--panel); color: var(--text);
+    border: 1px solid var(--accent-line); border-radius: 8px;
+    font: 12px var(--mono);
+  }
+  .skip:focus { top: 12px; }
+
+  .page { max-width: 1040px; margin: 0 auto; padding: 28px 20px 56px; }
+
+  /* ---------- console header ---------- */
+  .console {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: linear-gradient(180deg, var(--console-top), var(--console-bottom));
+    box-shadow: 0 34px 80px -48px rgba(0, 0, 0, .95), inset 0 1px 0 rgba(255, 255, 255, .04);
+  }
+  .console::before {
+    content: "";
+    position: absolute; inset: 0 0 auto 0; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent-line-strong), transparent);
+  }
+  .console-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap;
+    padding: 11px 20px;
+    border-bottom: 1px solid var(--line-soft);
+    background: var(--bar-bg);
+    font: 10.5px/1 var(--mono);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .brand { display: inline-flex; align-items: center; gap: 9px; color: var(--text-2); }
+  .brand-mark {
+    width: 7px; height: 7px; border-radius: 2px;
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--accent-glow-strong);
+  }
+  .brand .sep { color: var(--accent); letter-spacing: 0; }
+  .bar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .bar-meta { color: var(--dim); white-space: nowrap; }
+  .bar-meta b { color: var(--text-2); font-weight: 500; }
+
+  /* design switcher — deliberate CTA, not a stray link */
+  .switch {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 7px 12px 6px;
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font: 600 9.5px/1 var(--mono);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    transition: box-shadow .16s ease, border-color .16s ease;
+  }
+  .switch .arrow { font-size: 11px; letter-spacing: 0; line-height: 1; }
+  .switch:focus-visible { border-radius: 999px; }
+  @media (hover: hover) {
+    .switch:hover { box-shadow: 0 0 0 3px var(--accent-hover); }
+  }
+
+  .console-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 252px;
+    gap: 36px;
+    align-items: center;
+    padding: 26px 20px 24px;
+  }
+  .kicker {
+    display: flex; align-items: center; gap: 9px;
+    margin: 0;
+    font: 10.5px/1 var(--mono);
+    letter-spacing: .19em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .kicker::before { content: ""; width: 18px; height: 1px; background: var(--accent); }
+  h1 {
+    margin: .42rem 0 .5rem;
+    font-size: clamp(27px, 4.2vw, 38px);
+    line-height: 1.08;
+    font-weight: 650;
+    letter-spacing: -.028em;
+    text-wrap: balance;
+  }
+  .lede {
+    margin: 0;
+    max-width: 58ch;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+  .lede b { color: var(--text-2); font-weight: 550; }
+
+  .snapshot {
+    padding: 15px 16px 13px;
+    border: 1px solid var(--line-soft);
+    border-radius: 12px;
+    background:
+      linear-gradient(180deg, var(--accent-wash), transparent 70%),
+      var(--panel-deep);
+  }
+  .snap-label {
+    margin: 0 0 10px;
+    font: 9.5px/1 var(--mono);
+    letter-spacing: .15em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+  .snap-count { display: flex; align-items: baseline; gap: 7px; margin: 0; line-height: 1; }
+  .snap-count strong {
+    font: 500 34px/1 var(--mono);
+    letter-spacing: -.04em;
+    color: var(--text);
+  }
+  .snap-total { font: 400 13px var(--mono); color: var(--dim); }
+  .snap-word {
+    margin-left: auto;
+    font: 9.5px/1 var(--mono);
+    letter-spacing: .13em;
+    text-transform: uppercase;
+    color: var(--ok);
+  }
+  .meter { display: flex; gap: 3px; margin: 11px 0 8px; }
+  .meter span {
+    flex: 1; height: 4px; border-radius: 2px;
+    background: var(--ok); opacity: .6;
+  }
+  .meter span.down { background: var(--warn); opacity: 1; }
+  .snap-down {
+    margin: 0;
+    font: 9.5px/1.4 var(--mono);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--warn);
+  }
+  .snap-park {
+    margin: 9px 0 0;
+    padding-top: 8px;
+    border-top: 1px dashed var(--line-soft);
+    font: 9.5px/1.4 var(--mono);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+
+  .facts {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    margin: 0;
+    border-top: 1px solid var(--line-soft);
+    background: var(--well-bg);
+  }
+  .fact { min-width: 0; padding: 12px 20px; border-left: 1px solid var(--line-soft); }
+  .fact:first-child { border-left: 0; }
+  .fact dt {
+    margin-bottom: 6px;
+    font: 9.5px/1 var(--mono);
+    letter-spacing: .17em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+  .fact dd {
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: 12.5px/1.3 var(--mono);
+    color: var(--text-2);
+  }
+
+  /* ---------- groups + grid ---------- */
+  main { scroll-margin-top: 24px; }
+  .group { margin-top: 34px; }
+  .group-head { display: flex; align-items: center; gap: 12px; margin-bottom: 13px; }
+  .group-index {
+    font: 10px/1 var(--mono);
+    letter-spacing: .12em;
+    color: var(--accent);
+  }
+  .group-head h2 {
+    margin: 0;
+    font: 600 11.5px/1 var(--mono);
+    letter-spacing: .17em;
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .group-rule { flex: 1; height: 1px; background: linear-gradient(90deg, var(--line), transparent); }
+  .group-count { font: 10px/1 var(--mono); letter-spacing: .1em; color: var(--dim); }
+
+  .grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 14px;
+  }
+  .grid > li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr);
+    grid-template-areas:
+      "icon title"
+      "desc desc"
+      "meta meta";
+    grid-template-rows: auto 1fr auto;
+    column-gap: 12px;
+    min-height: 148px;
+    padding: 16px 16px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: linear-gradient(180deg, var(--card-top), var(--card-bottom));
+    box-shadow: inset 0 1px 0 var(--inset-highlight), 0 12px 26px -20px rgba(0, 0, 0, .9);
+    transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+  }
+  .icon {
+    grid-area: icon;
+    display: grid; place-items: center;
+    width: 34px; height: 34px;
+    border: 1px solid var(--accent-line);
+    border-radius: 9px;
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .icon svg { width: 18px; height: 18px; display: block; }
+  .grid > li > a,
+  .grid > li > .title {
+    grid-area: title;
+    align-self: center;
+    min-width: 0;
+    padding-top: 2px;
+    font-size: 15.5px;
+    font-weight: 600;
+    letter-spacing: -.012em;
+    color: var(--text);
+    transition: color .16s ease;
+  }
+  .grid > li > a {
+    text-decoration: underline;
+    text-decoration-color: var(--accent-line-strong);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+    transition: color .16s ease, text-decoration-color .16s ease;
+  }
+  .grid > li > a::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+  .grid > li > a:focus-visible { outline: none; } /* ring is drawn on the card: li:focus-within */
+  .desc {
+    grid-area: desc;
+    margin: 11px 0 14px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .meta {
+    grid-area: meta;
+    align-self: end;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line-soft);
+    font: 10px/1 var(--mono);
+    letter-spacing: .1em;
+    text-transform: uppercase;
+  }
+  /* single-item meta (e.g. the linked CT 101 card) has no left status chip, so keep the ref right-aligned */
+  .grid > li .meta.meta--single { justify-content: flex-end; }
+  .status { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+  .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 0 3px var(--ok-soft);
+  }
+  .status--up { color: var(--ok); }
+  .status--down { color: var(--warn); }
+  .status--down .dot { background: transparent; border: 1.5px solid currentColor; box-shadow: none; }
+  .ref { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); letter-spacing: .05em; text-transform: lowercase; }
+
+  .grid > li:has(.status--down) { border-style: dashed; border-color: var(--warn-line); }
+  .grid > li:has(.status--down) .icon {
+    color: var(--warn);
+    background: var(--warn-soft);
+    border-color: var(--warn-line);
+  }
+  .grid > li:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .grid > li:focus-within > a { color: var(--accent); text-decoration-color: var(--accent); }
+  .grid > li:focus-within .icon { border-color: var(--accent-hover-line); }
+
+  /* ---------- unlinked entry (CT 107 BeamMP) ---------- */
+  .entry--parked { cursor: default; }
+  .grid > li.entry--parked {
+    min-height: 0;
+    background:
+      repeating-linear-gradient(135deg, var(--warn-soft) 0 1px, transparent 1px 10px),
+      linear-gradient(180deg, var(--card-top), var(--card-bottom));
+    box-shadow: inset 0 1px 0 var(--inset-highlight);
+  }
+  .grid > li.entry--parked .title {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    color: var(--text-2);
+  }
+  .grid > li.entry--parked .desc { max-width: 74ch; margin-bottom: 12px; }
+  /* single-item meta (status-only cards) keeps the reference column right-aligned, matching the linked cards */
+  .grid > li.entry--parked:not(:only-child) .meta { flex-wrap: wrap; row-gap: 8px; justify-content: flex-end; }
+  .grid > li.entry--parked .ref { text-transform: none; letter-spacing: .02em; }
+  .nolink {
+    display: inline-block;
+    padding: 3px 7px 2px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--code-bg);
+    font: 9px/1 var(--mono);
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--dim);
+    white-space: nowrap;
+  }
+  /* The wide three-column row only fits a parked card that owns its whole grid
+     row (the Game group's lone CT 107). In a multi-card grid the parked card is
+     one ~324px track wide, so its middle track collapses: the title/description
+     wrap almost per word and the fixed-width live badge (grid-column: 2) spills
+     out of its track into the meta column. Keep the wide layout for a lone
+     child only; CT 108 then uses the same stacked layout as the
+     linked cards. */
+  @media (min-width: 761px) {
+    .grid > li.entry--parked:only-child {
+      grid-template-columns: 34px minmax(0, 1fr) auto;
+      grid-template-areas:
+        "icon title meta"
+        "icon desc  meta";
+      grid-template-rows: auto auto;
+      align-items: center;
+      column-gap: 14px;
+      padding: 17px 20px;
+    }
+    .grid > li.entry--parked:only-child .title { align-self: end; }
+    .grid > li.entry--parked:only-child .desc { align-self: start; margin: 8px 0 0; }
+    .grid > li.entry--parked:only-child .meta {
+      flex-direction: column;
+      align-self: center;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 0 0 20px;
+      border-top: 0;
+      border-left: 1px solid var(--line-soft);
+      text-align: right;
+    }
+  }
+
+  @media (hover: hover) {
+    .grid > li:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent-hover-line);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 18px 36px -22px rgba(0, 0, 0, .95);
+    }
+    .grid > li:hover > a { color: var(--accent); text-decoration-color: var(--accent); }
+    .grid > li:has(.status--down):hover { border-color: var(--warn-line-strong); }
+    .grid > li.entry--parked:hover {
+      transform: none;
+      border-color: var(--warn-line-strong);
+      box-shadow: inset 0 1px 0 var(--inset-highlight);
+    }
+  }
+
+  /* ---------- operator notes ---------- */
+  .notes {
+    margin-top: 36px;
+    padding: 18px 20px 15px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: linear-gradient(180deg, var(--card-bottom), var(--panel-deep));
+  }
+  .notes-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .notes-head h2 {
+    margin: 0;
+    font: 600 11px/1 var(--mono);
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .notes-tag {
+    margin-left: auto;
+    padding: 4px 8px;
+    border: 1px solid var(--line-soft);
+    border-radius: 999px;
+    font: 9.5px/1 var(--mono);
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--dim);
+    white-space: nowrap;
+  }
+  .notes-list { display: grid; gap: 7px; max-width: 82ch; margin: 0; padding: 0; list-style: none; }
+  .notes-list li {
+    position: relative;
+    padding-left: 19px;
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+  .notes-list li::before {
+    content: "";
+    position: absolute; left: 1px; top: .68em;
+    width: 7px; height: 1px;
+    background: var(--dim);
+  }
+  .notes-list code {
+    padding: 1px 5px;
+    border: 1px solid var(--line-soft);
+    border-radius: 4px;
+    background: var(--code-bg);
+    font: 11.5px var(--mono);
+    color: var(--text-2);
+  }
+  .notes-list b { color: var(--text-2); font-weight: 600; }
+  .colophon {
+    display: flex; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap;
+    margin: 14px 0 0;
+    padding-top: 11px;
+    border-top: 1px solid var(--line-soft);
+    font: 9.5px/1.5 var(--mono);
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+
+  /* ---------- responsive ---------- */
+  @media (max-width: 780px) {
+    .console-main { grid-template-columns: 1fr; gap: 20px; padding: 22px 16px 20px; }
+    .snapshot { max-width: 330px; }
+    .facts { grid-template-columns: 1fr 1fr; }
+    .fact { padding: 11px 16px; }
+    .fact:nth-child(odd) { border-left: 0; }
+    .fact:nth-child(n+3) { border-top: 1px solid var(--line-soft); }
+  }
+  @media (max-width: 560px) {
+    .page { padding: 14px 12px 40px; }
+    .console-bar { padding: 10px 14px; font-size: 9.5px; letter-spacing: .1em; }
+    .bar-right { width: 100%; justify-content: space-between; }
+    .console-main { padding: 20px 16px 18px; }
+    .lede { font-size: 13.5px; }
+    .facts { grid-template-columns: 1fr; }
+    .fact { border-left: 0; }
+    .fact + .fact { border-top: 1px solid var(--line-soft); }
+    .grid { grid-template-columns: 1fr; }
+    .notes { padding: 16px 15px 14px; }
+    .colophon { display: block; }
+    .colophon span { display: block; }
+    .colophon span + span { margin-top: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      transition-duration: .01ms !important;
+      animation-duration: .01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+    }
+    .grid > li:hover { transform: none; }
+  }
 </style>
 </head>
 <body>
@@ -382,8 +921,42 @@
 })();
 </script>
 <!-- theme switcher:end -->
-<h1>homelab</h1>
-<p class="sub">LAN services · konqi.fyi</p>
+<a class="skip" href="#services">Skip to services</a>
+
+<div class="page">
+  <header class="console">
+    <div class="console-bar">
+      <span class="brand"><span class="brand-mark" aria-hidden="true"></span>homelab<span class="sep">//</span>konqi.fyi</span>
+      <span class="bar-right">
+        <span class="bar-meta"><b>09</b> endpoints · <b>08</b> up</span>
+        <a class="switch" href="/home-card-nocturne.html">Switch to the card-grid design <span class="arrow" aria-hidden="true">→</span></a>
+      </span>
+    </div>
+
+    <div class="console-main">
+      <div>
+        <p class="kicker">Operations index</p>
+        <h1>Homelab services</h1>
+        <p class="lede">Nine LAN web endpoints behind one <b>wildcard-TLS gateway</b>. Tailscale opens its admin console off-LAN; Capy Dock and the stopped game guest are listed without links. Status chips are hand-checked; the monospace badge on each card is that guest's live LXC state.</p>
+      </div>
+      <aside class="snapshot" aria-label="Status snapshot from 1 December 2026">
+        <p class="snap-label">Snapshot · 2026-12-01</p>
+        <p class="snap-count"><strong>08</strong><span class="snap-total">/ 09</span><span class="snap-word">reachable</span></p>
+        <div class="meter" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span class="down"></span><span></span><span></span><span></span><span></span>
+        </div>
+        <p class="snap-down">01 stopped — MotionEye</p>
+        <p class="snap-park">+ CT 108 Capy Dock · CT 107 BeamMP — no UI on the LAN</p>
+      </aside>
+    </div>
+
+    <dl class="facts">
+      <div class="fact"><dt>Access</dt><dd>192.168.1.0/24</dd></div>
+      <div class="fact"><dt>TLS</dt><dd>*.homelab.konqi.fyi</dd></div>
+      <div class="fact"><dt>Issuer</dt><dd>Let's Encrypt · acme.sh</dd></div>
+      <div class="fact"><dt>Edge</dt><dd>CT 104 · nginx</dd></div>
+    </dl>
+  </header>
 
 <section id="lab-status" aria-labelledby="lab-status-title">
 <style>
@@ -989,19 +1562,148 @@
 </script>
 </section>
 
-<ul>
-  <li data-vmid="host"><a href="https://pve.homelab.konqi.fyi/">Proxmox VE</a> <span data-lxc-status aria-label="Status">checking…</span></li>
-  <li data-vmid="host"><a href="https://menux.homelab.konqi.fyi/">ProxMenux</a> <span data-lxc-status aria-label="Status">checking…</span></li>
-  <li data-vmid="100"><a href="https://pihole.homelab.konqi.fyi/admin/">Pi-hole</a> <span data-lxc-status aria-label="Status">checking…</span></li>
-  <li data-vmid="101"><a href="https://console.tailscale.com/admin/machines">Tailscale</a> <span class="ext-tag">· external console</span> <span data-lxc-status aria-label="Status">checking…</span></li>
-  <li data-vmid="103"><a href="https://syncthing.homelab.konqi.fyi/">Syncthing</a> <span data-lxc-status aria-label="Status">checking…</span></li>
-  <li data-vmid="106"><a href="https://immich.homelab.konqi.fyi/">Immich</a> <span data-lxc-status aria-label="Status">checking…</span></li>
-  <li data-vmid="105"><a href="https://termix.homelab.konqi.fyi/">Termix</a> <span data-lxc-status aria-label="Status">checking…</span></li>
-  <li data-vmid="108"><span class="svc-off">Capy Dock</span> <span class="svc-off-tag">· not linked</span> <span data-lxc-status aria-label="Status">checking…</span></li>
-  <li data-vmid="102"><a href="https://motioneye.homelab.konqi.fyi/">MotionEye</a> <span data-lxc-status aria-label="Status">checking…</span></li>
-  <li data-vmid="109"><a href="https://home.homelab.konqi.fyi/">Home Assistant</a> <span data-lxc-status aria-label="Status">checking…</span></li>
-  <li data-vmid="104"><a href="https://md.homelab.konqi.fyi/">MD Viewer</a> <span data-lxc-status aria-label="Status">checking…</span></li>
-</ul>
-<p class="note">192.168.1.0/24 only · wildcard TLS via Let's Encrypt</p>
+  <main id="services">
+    <section class="group" aria-labelledby="group-infra">
+      <div class="group-head">
+        <span class="group-index" aria-hidden="true">01</span>
+        <h2 id="group-infra">Infrastructure</h2>
+        <span class="group-rule" aria-hidden="true"></span>
+        <span class="group-count">04</span>
+      </div>
+      <ul class="grid" role="list">
+        <li data-vmid="host"><a href="https://pve.homelab.konqi.fyi/">Proxmox VE</a>
+          <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M11 7.5h4M7 16.5h.01M11 16.5h4"/></svg></span>
+          <p class="desc">Hypervisor host for VMs, LXCs and storage.</p>
+          <div class="meta"><span class="status status--up"><span class="dot" aria-hidden="true"></span>operational</span><span class="ref">host pve</span></div>
+          <span data-lxc-status aria-label="Status">checking…</span>
+        </li>
+        <li data-vmid="host"><a href="https://menux.homelab.konqi.fyi/">ProxMenux</a>
+          <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h.01M7 12.5h.01M7 16h.01"/><path d="M10.5 9h6.5M10.5 12.5h6.5M10.5 16h4.5"/></svg></span>
+          <p class="desc">Menu-driven admin helpers for the PVE host.</p>
+          <div class="meta"><span class="status status--up"><span class="dot" aria-hidden="true"></span>operational</span><span class="ref">host pve</span></div>
+          <span data-lxc-status aria-label="Status">checking…</span>
+        </li>
+        <li data-vmid="100"><a href="https://pihole.homelab.konqi.fyi/admin/">Pi-hole</a>
+          <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 19 6.2v5.3c0 4.1-2.8 7.2-7 9-4.2-1.8-7-4.9-7-9V6.2z"/><path d="m9.2 10.2 5.6 5.6M14.8 10.2l-5.6 5.6"/></svg></span>
+          <p class="desc">DNS sinkhole; opens straight to its admin UI.</p>
+          <div class="meta"><span class="status status--up"><span class="dot" aria-hidden="true"></span>operational</span><span class="ref">ct 100</span></div>
+          <span data-lxc-status aria-label="Status">checking…</span>
+        </li>
+        <li data-vmid="101"><a href="https://console.tailscale.com/admin/machines">Tailscale (CT 101)</a>
+          <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="2.4"/><path d="M12 3.2v2.4M12 18.4v2.4M3.2 12h2.4M18.4 12h2.4M5.8 5.8l1.7 1.7M16.5 16.5l1.7 1.7M18.2 5.8l-1.7 1.7M7.5 16.5l-1.7 1.7"/></svg></span>
+          <p class="desc">VPN node that puts the lab on the tailnet — managed from the Tailscale admin console (off-LAN).</p>
+          <div class="meta meta--single"><span class="ref">ct 101 · external console</span></div>
+          <span data-lxc-status aria-label="Status">checking…</span>
+        </li>
+      </ul>
+    </section>
+
+    <section class="group" aria-labelledby="group-media">
+      <div class="group-head">
+        <span class="group-index" aria-hidden="true">02</span>
+        <h2 id="group-media">Media &amp; Photos</h2>
+        <span class="group-rule" aria-hidden="true"></span>
+        <span class="group-count">03</span>
+      </div>
+      <ul class="grid" role="list">
+        <li data-vmid="106"><a href="https://immich.homelab.konqi.fyi/">Immich</a>
+          <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m20.5 16.5-4.5-4.5-4 4-2.5-2.5-5 5"/></svg></span>
+          <p class="desc">Self-hosted photo and video library.</p>
+          <div class="meta"><span class="status status--up"><span class="dot" aria-hidden="true"></span>operational</span><span class="ref">ct 106</span></div>
+          <span data-lxc-status aria-label="Status">checking…</span>
+        </li>
+        <li data-vmid="102"><a href="https://motioneye.homelab.konqi.fyi/">MotionEye</a>
+          <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8.5 7 10 4h4l1.5 3"/><circle cx="12" cy="13.5" r="3.4"/></svg></span>
+          <p class="desc">Camera wall and motion-event recordings.</p>
+          <div class="meta"><span class="status status--down"><span class="dot" aria-hidden="true"></span>stopped · 502</span><span class="ref">ct 102</span></div>
+          <span data-lxc-status aria-label="Status">checking…</span>
+        </li>
+        <li data-vmid="103"><a href="https://syncthing.homelab.konqi.fyi/">Syncthing</a>
+          <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg></span>
+          <p class="desc">Continuous sync and Samba media shares.</p>
+          <div class="meta"><span class="status status--up"><span class="dot" aria-hidden="true"></span>operational</span><span class="ref">ct 103</span></div>
+          <span data-lxc-status aria-label="Status">checking…</span>
+        </li>
+      </ul>
+    </section>
+
+    <section class="group" aria-labelledby="group-tools">
+      <div class="group-head">
+        <span class="group-index" aria-hidden="true">03</span>
+        <h2 id="group-tools">Tools</h2>
+        <span class="group-rule" aria-hidden="true"></span>
+        <span class="group-count">04</span>
+      </div>
+      <ul class="grid" role="list">
+        <li data-vmid="105"><a href="https://termix.homelab.konqi.fyi/">Termix</a>
+          <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9.5 3 3-3 3"/><path d="M12.5 15.5H17"/></svg></span>
+          <p class="desc">Browser SSH console for the lab guests.</p>
+          <div class="meta"><span class="status status--up"><span class="dot" aria-hidden="true"></span>operational</span><span class="ref">ct 105</span></div>
+          <span data-lxc-status aria-label="Status">checking…</span>
+        </li>
+        <li class="entry entry--parked" data-vmid="108">
+          <span class="title">Capy Dock (CT 108)<span class="nolink">not linked</span></span>
+          <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></span>
+          <p class="desc">Dedicated Capy agent device — connects outbound to a Capy org; no sshd and no open ports on the LAN.</p>
+          <div class="meta">
+            <span class="ref">ct 108 · status only</span>
+          </div>
+          <span data-lxc-status aria-label="Status">checking…</span>
+        </li>
+        <li data-vmid="109"><a href="https://home.homelab.konqi.fyi/">Home Assistant</a>
+          <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg></span>
+          <p class="desc">Home automation with Envoy solar data.</p>
+          <div class="meta"><span class="status status--up"><span class="dot" aria-hidden="true"></span>operational</span><span class="ref">ct 109</span></div>
+          <span data-lxc-status aria-label="Status">checking…</span>
+        </li>
+        <li data-vmid="104"><a href="https://md.homelab.konqi.fyi/">MD Viewer</a>
+          <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4"/><path d="M9 12h6M9 15.5h4"/></svg></span>
+          <p class="desc">LAN markdown reader for the runbooks.</p>
+          <div class="meta"><span class="status status--up"><span class="dot" aria-hidden="true"></span>operational</span><span class="ref">ct 104</span></div>
+          <span data-lxc-status aria-label="Status">checking…</span>
+        </li>
+      </ul>
+    </section>
+
+    <section class="group" aria-labelledby="group-game">
+      <div class="group-head">
+        <span class="group-index" aria-hidden="true">04</span>
+        <h2 id="group-game">Game server</h2>
+        <span class="group-rule" aria-hidden="true"></span>
+        <span class="group-count">01 · unlinked</span>
+      </div>
+      <ul class="grid" role="list">
+        <li class="entry entry--parked" data-vmid="107">
+          <span class="title">BeamMP (CT 107)<span class="nolink">not linked</span></span>
+          <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.8 8h10.4a4 4 0 0 1 3.9 3.2l.7 3.9A2.4 2.4 0 0 1 19.4 18c-.9 0-1.6-.5-2.1-1.3L16.2 15H7.8l-1.1 1.7C6.2 17.5 5.5 18 4.6 18a2.4 2.4 0 0 1-2.4-2.9l.7-3.9A4 4 0 0 1 6.8 8Z"/><path d="M8 11.2v3M6.5 12.7h3"/><circle cx="15.6" cy="12" r=".9"/><circle cx="17.4" cy="13.8" r=".9"/></svg></span>
+          <p class="desc">BeamNG.drive multiplayer server — kept off between sessions, nothing to open in a browser.</p>
+          <div class="meta">
+            <span class="status status--down"><span class="dot" aria-hidden="true"></span>stopped since 2026-10-31</span>
+            <span class="ref">game port 30814 · no web UI</span>
+          </div>
+          <span data-lxc-status aria-label="Status">checking…</span>
+        </li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="notes" aria-labelledby="notes-title">
+    <div class="notes-head">
+      <h2 id="notes-title">Operator notes</h2>
+      <span class="notes-tag">chips static · badges live</span>
+    </div>
+    <ol class="notes-list" role="list">
+      <li>Snapshot taken 2026-12-01: <b>08 reachable (200)</b>, <b>01 stopped (502)</b> across the nine vhosts. Chips hand-checked; the monospace badges poll <code>/api/lab-status</code> every 30 s.</li>
+      <li>Pi-hole has no root page — <code>/</code> redirects to <code>/admin/</code>, so the card links there directly.</li>
+      <li>MotionEye is down on purpose: CT 102 is stopped and the vhost answers 502 until it starts.</li>
+      <li>BeamMP (CT 107) has been stopped since 2026-10-31 and serves only game port 30814 — no HTTP endpoint, so its entry is deliberately not a link.</li>
+      <li>Tailscale (CT 101) is managed from its admin console off-LAN, so its entry links there.</li>
+      <li>Capy Dock (CT 108) has no local web UI, so it appears as a status-only entry with no link.</li>
+      <li>Every vhost is restricted to 192.168.1.0/24; the acme.sh renewal cron runs at 07:23.</li>
+      <li>Theme <b>nocturne</b> (hybrid grid). The same services in the card-grid layout: <code>/home-card-nocturne.html</code>.</li>
+    </ol>
+    <p class="colophon"><span>Static HTML · inline CSS · live-status JS</span><span>theme nocturne · homelab.konqi.fyi · edge CT 104</span></p>
+  </footer>
+</div>
 </body>
 </html>

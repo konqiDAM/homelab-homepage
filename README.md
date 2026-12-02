@@ -12,19 +12,22 @@ the web server. Do not put credentials or private configuration in this repo.
 
 | File | Role |
 |---|---|
-| `index.html` | **The live page.** This is what `https://homelab.konqi.fyi/` serves. |
+| `index.html` | **The live page** — the hybrid-family design in the nocturne theme. This is what `https://homelab.konqi.fyi/` serves. |
 | `home-card-nocturne.html` | Card-family design preview, nocturne theme |
 | `home-card-ember.html` | Card-family design preview, ember theme |
 | `home-card-verdant.html` | Card-family design preview, verdant theme |
-| `home-hybrid-nocturne.html` | Hybrid-family design preview, nocturne theme |
+| `home-hybrid-nocturne.html` | Preview twin of the live page (hybrid-family, nocturne theme) |
 | `home-hybrid-ember.html` | Hybrid-family design preview, ember theme |
 | `home-hybrid-verdant.html` | Hybrid-family design preview, verdant theme |
 
-The six `home-*` files are **theme/design previews**, not live navigation: nothing
-in `index.html` links to them. They exist so a layout can be opened directly and
-compared before it is promoted to `index.html`. Each preview is self-contained —
-it repeats the shared theme switcher and the live-status block, so a preview can
-be opened on its own without pulling in extra assets.
+The six `home-*` files are **theme/design previews**, not the live page. They
+exist so a layout can be opened directly and compared before it is promoted to
+`index.html`. `home-hybrid-nocturne.html` is the preview twin of the live page:
+same design and markup, so the promoted copy can be diffed against it. The live
+page carries one design-swap pill linking to `/home-card-nocturne.html`; apart
+from that pill, nothing in `index.html` links to the previews. Each preview is
+self-contained — it repeats the shared theme switcher and the live-status block,
+so a preview can be opened on its own without pulling in extra assets.
 
 Two layout families × three themes:
 
@@ -71,10 +74,10 @@ LAN vhosts (`pve`, `pihole`, `syncthing`, `motioneye`, `immich`, `termix`,
 plus the Tailscale admin console at
 `https://console.tailscale.com/admin/machines`. That tenth link is **external
 and off-LAN**: a public vendor page, not a lab-hosted vhost, and the only link
-that leaves `*.homelab.konqi.fyi`. On the six `home-*` preview pages, BeamMP
-(CT 107) and Capy Dock (CT 108) stay unlinked status-only entries; `index.html`
-has no BeamMP entry and only Capy Dock is unlinked there. All ten targets are
-public URLs, so linking them from this public repository exposes no credentials.
+that leaves `*.homelab.konqi.fyi`. On all seven pages, BeamMP (CT 107) and Capy
+Dock (CT 108) stay unlinked status-only entries with no `href`. All ten targets
+are public URLs, so linking them from this public repository exposes no
+credentials.
 
 ## Deploying safely
 
