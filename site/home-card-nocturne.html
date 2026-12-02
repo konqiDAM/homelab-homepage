@@ -766,6 +766,11 @@
     background: transparent;
     box-shadow: inset 0 0 0 1px #9aa8b8;
   }
+  #live-header .lh-pod-more {
+    justify-content: center;
+    color: #b7c6d8;
+    border-style: dotted;
+  }
   #live-header .lh-pod:not([data-state="running"]):not([data-state="stopped"]):not([data-state="unknown"]) {
     color: #b7c6d8;
     border-color: #46566a;
@@ -981,10 +986,19 @@
     var ids = Object.keys(expected).sort(function (a, b) {
       return Number(a) - Number(b);
     });
+    var total = ids.length;
+    /* A larger-than-expected union must not grow the header without bound. */
+    var MAX_PODS = 12;
+    var hidden = 0;
+    var shown = ids;
+    if (total > MAX_PODS) {
+      hidden = total - (MAX_PODS - 1);
+      shown = ids.slice(0, MAX_PODS - 1);
+    }
     var frag = document.createDocumentFragment();
     var i;
-    for (i = 0; i < ids.length; i++) {
-      var vmid = ids[i];
+    for (i = 0; i < shown.length; i++) {
+      var vmid = shown[i];
       var pod = podsList.querySelector('[data-pod-vmid="' + vmid + '"]');
       var rec = ok ? map[vmid] : null;
       if (!pod) {
@@ -1002,9 +1016,21 @@
       if (mark) { mark.textContent = state === "stopped" ? "\u25B2" : ""; }
       frag.appendChild(pod);
     }
+    if (hidden > 0) {
+      var more = document.createElement("li");
+      more.className = "lh-pod lh-pod-more";
+      more.setAttribute("aria-label", hidden + " more guests not shown");
+      more.setAttribute("title", hidden + " more guests not shown");
+      var moreNum = document.createElement("span");
+      moreNum.className = "lh-pod-num";
+      moreNum.setAttribute("aria-hidden", "true");
+      moreNum.appendChild(document.createTextNode("+" + hidden));
+      more.appendChild(moreNum);
+      frag.appendChild(more);
+    }
     podsList.textContent = "";
     podsList.appendChild(frag);
-    return { ids: ids, total: ids.length };
+    return { ids: ids, total: total, hidden: hidden };
   }
 
   function renderGuests(section) {
@@ -1115,9 +1141,12 @@
       if (count !== null && count > 0) {
         tone = "warn";
         text = count + " host updates";
-      } else if (status === "OK") {
+      } else if (count === 0 && status === "OK") {
         tone = "calm";
         text = "✓ host current";
+      } else if (count === null) {
+        tone = "off";
+        text = "check unavailable";
       } else if (status === "WARNING" || status === "WARN") {
         tone = "warn";
         text = "attention";
@@ -1154,7 +1183,7 @@
     if (hostOk && count !== null && count > 0) {
       setChip("pve", "warn", "⬆ " + count + " host updates",
         "Menux checked " + hhmm(host.checked_at));
-    } else if (hostOk && status === "OK") {
+    } else if (hostOk && count === 0 && status === "OK") {
       setChip("pve", "ok", "✓ current", "Menux checked " + hhmm(host.checked_at));
     } else {
       setChip("pve", "off", "check unavailable",
@@ -1618,16 +1647,17 @@
       var hostCount = toNum(host.count);
       if (host.ok === true) {
         var hostStatus = nz(host.status);
-        hostText = hostStatus;
-        if (hostCount !== null) {
-          hostText = hostStatus + " \u00b7 " + num(host.count, 0) + " pending";
-        }
-        if (hostStatus === "OK") {
-          hostTone = hostCount !== null && hostCount > 0 ? "warn" : "ok";
-        } else if (hostStatus === "WARNING" || hostStatus === "WARN") {
-          hostTone = "warn";
+        if (hostCount === null) {
+          hostText = "check unavailable";
         } else {
-          hostTone = "";
+          hostText = hostStatus + " \u00b7 " + num(host.count, 0) + " pending";
+          if (hostCount > 0) {
+            hostTone = "warn";
+          } else if (hostStatus === "OK") {
+            hostTone = "ok";
+          } else if (hostStatus === "WARNING" || hostStatus === "WARN") {
+            hostTone = "warn";
+          }
         }
       }
       b.appendChild(row("Host updates", hostText, hostTone));

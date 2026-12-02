@@ -73,13 +73,16 @@ The **live header** shows one pod per expected guest (union of the page's
 word "stopped" when down, grey "unknown" when missing. If `sections.guests.ok`
 is not true, every pod is grey and the count line reads "status unavailable" —
 no stale or false counts. Pods use a fixed 5-column grid at narrow widths so the
-header height does not change when a guest stops.
+header height does not change when a guest stops; a union larger than expected
+is capped at 12 items with a `+N` chip.
 
 Update indicators are deliberately limited to real sources:
 
 - **Host/PVE:** `sections.updates.data.host` from Menux `/api/health/details`
   (`count`, `status`, security/kernel/PVE counts, upstream `checked_at`). The
-  header badge is host-only; `✓ host current` requires `status == "OK"`.
+  header badge is host-only; `✓ host current` requires `status == "OK"` **and**
+  `count == 0`. A missing count (or `UNKNOWN`/`WARNING`) renders "check
+  unavailable", never a false current.
 - **ProxMenux:** its own update status, reported as "update reported (version)"
   or "no update reported (last check ≤24 h)" — it has no current-version API.
 - **Immich:** server version vs the latest GitHub release, cached for an hour.

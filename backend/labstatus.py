@@ -39,7 +39,7 @@ TIMEOUT = (3, 8)          # every upstream request, connect/read
 REFRESH_INTERVAL = 30     # seconds between refresh-cycle starts
 FRESH_FOR = 90            # a section older than this is served as ok:false
 AUTH_BACKOFF = 300        # pause a path after 401/403 (no retry storm)
-MAX_WORKERS = 14          # 12 Menux jobs + 2 external fetches
+MAX_WORKERS = 15          # 13 Menux jobs + 2 external fetches
 MAX_BODY = 4 * 1024 * 1024
 MAX_LIST = 5000
 
@@ -334,6 +334,16 @@ def _external_store(key, payload):
             _EXTERNAL_FAILED_AT.pop(key, None)
 
 
+def _external_fetched_at(key):
+    """When the cached payload was actually fetched (None if not cached).
+
+    Cached payloads are reused for up to EXTERNAL_CACHE_TTL, so callers must
+    report this time rather than the refresh-cycle rebuild time.
+    """
+    with _EXTERNAL_LOCK:
+        return _EXTERNAL_CACHE_AT.get(key)
+
+
 def _fetch_external(key, url, headers=None):
     cached, skip = _external_lookup(key)
     if cached is not None:
@@ -413,6 +423,11 @@ def _parse_errors(payload):
 def parse_host_updates(details):
     """Pure parser for Menux /api/health/details update counters.
 
+    Accepts the real payload shape (root keys `details`, `overall`,
+    `summary`, `timestamp`, with counters at `details.updates`) and the older
+    flat shape (`updates` at the root). `checked_at` always comes from the
+    root `timestamp`, which is the upstream check time in both shapes.
+
     `status` is preserved verbatim: count == 0 does NOT mean "current",
     because the upstream check itself may be UNKNOWN or WARNING.
     """
@@ -427,8 +442,13 @@ def parse_host_updates(details):
     }
     if not isinstance(details, dict):
         return result
-    updates = details.get("updates")
-    if not isinstance(updates, dict):
+    updates = None
+    nested = details.get("details")
+    if isinstance(nested, dict) and isinstance(nested.get("updates"), dict):
+        updates = nested["updates"]
+    elif isinstance(details.get("updates"), dict):
+        updates = details["updates"]
+    if updates is None:
         return result
     result.update({
         "ok": True,
@@ -509,12 +529,17 @@ def parse_immich(version_payload, release_payload, fetched_at=None):
     return result
 
 
-def build_updates(details, proxmenux, pve_update, immich_version, github_release):
+def build_updates(details, proxmenux, pve_update, immich_version, github_release,
+                  immich_fetched_at=None, github_fetched_at=None):
     """Combine host/PVE update numbers with per-service update chips.
 
     `services` is never blanked by one failing source: each entry carries its
     own `ok`, and the section-level `ok` is gated only on the Menux
     /api/health/details fetch by the caller.
+
+    `immich_fetched_at`/`github_fetched_at` are the real upstream fetch times
+    (the payloads are cached for up to an hour); the immich service reports
+    the older of the two so a cached pair is not presented as freshly checked.
     """
     now = time.time()
     host = parse_host_updates(details)
@@ -527,12 +552,18 @@ def build_updates(details, proxmenux, pve_update, immich_version, github_release
     if isinstance(pve_update, dict):
         pve_state = _str(pve_update.get("state"), 32)
 
+    immich_stamps = [
+        stamp for stamp in (immich_fetched_at, github_fetched_at)
+        if stamp is not None
+    ]
+    immich_at = min(immich_stamps) if immich_stamps else now
+
     return {
         "host": host,
         "services": {
             "proxmenux": parse_proxmenux(proxmenux, fetched_at=now),
             "immich": parse_immich(
-                immich_version, github_release, fetched_at=now
+                immich_version, github_release, fetched_at=immich_at
             ),
             "pve": {
                 "ok": isinstance(pve_update, dict),
@@ -841,6 +872,8 @@ def _refresh_once():
         results.get("pve_update"),
         results.get("immich_version"),
         results.get("github_latest"),
+        immich_fetched_at=_external_fetched_at("immich_version"),
+        github_fetched_at=_external_fetched_at("github_latest"),
     )
     _store("updates", isinstance(details, dict), updates)
 

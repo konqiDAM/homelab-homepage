@@ -1,5 +1,6 @@
 """Unit tests for the pure update parsers in labstatus."""
 
+import time
 import unittest
 from unittest import mock
 
@@ -56,6 +57,43 @@ class ParseHostUpdatesTests(unittest.TestCase):
             self.assertFalse(result["ok"])
             self.assertIsNone(result["status"])
             self.assertIsNone(result["count"])
+
+    def test_real_nested_health_details_shape(self):
+        # Actual Menux /api/health/details payload: counters live under
+        # details.updates while checked_at is the root timestamp.
+        payload = {
+            "details": {
+                "cpu": {"cores": 8},
+                "updates": {
+                    "checks": [],
+                    "count": 4,
+                    "days_since_update": 3,
+                    "kernel_count": 1,
+                    "pve_count": 2,
+                    "security_count": 1,
+                    "status": "WARNING",
+                },
+                "vms": [],
+            },
+            "overall": "WARNING",
+            "summary": "4 updates available",
+            "timestamp": "2026-12-02T16:40:19.423470",
+        }
+        result = labstatus.parse_host_updates(payload)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["checked_at"], "2026-12-02T16:40:19.423470")
+        self.assertEqual(result["status"], "WARNING")
+        self.assertEqual(result["count"], 4)
+        self.assertEqual(result["security_count"], 1)
+        self.assertEqual(result["kernel_count"], 1)
+        self.assertEqual(result["pve_count"], 2)
+
+    def test_nested_shape_without_updates_not_ok(self):
+        result = labstatus.parse_host_updates(
+            {"details": {"vms": []}, "timestamp": 1764700000}
+        )
+        self.assertFalse(result["ok"])
+        self.assertIsNone(result["count"])
 
     def test_expected_keys(self):
         result = labstatus.parse_host_updates(None)
@@ -261,6 +299,22 @@ class BuildUpdatesTests(unittest.TestCase):
         self.assertEqual(len(stamps), 1)
         self.assertGreater(next(iter(stamps)), 0)
 
+    def test_immich_fetched_at_uses_actual_fetch_time(self):
+        result = labstatus.build_updates(
+            self.details, None, None, self.version, {"tag_name": "v3.4.2"},
+            immich_fetched_at=1764000000, github_fetched_at=1764700000,
+        )
+        # The older cached half is the honest "as of" time.
+        self.assertEqual(
+            result["services"]["immich"]["fetched_at"], 1764000000
+        )
+
+    def test_immich_fetched_at_falls_back_to_rebuild_time(self):
+        result = labstatus.build_updates(
+            self.details, None, None, self.version, {"tag_name": "v3.4.2"}
+        )
+        self.assertGreater(result["services"]["immich"]["fetched_at"], 0)
+
     def test_legacy_keys_are_gone(self):
         result = labstatus.build_updates(None, None, None, None, None)
         self.assertEqual(set(result), {"host", "services"})
@@ -324,6 +378,20 @@ class ExternalFetchTests(unittest.TestCase):
             getter.call_args[0][0],
             "http://192.168.1.17:2283/api/server/version",
         )
+
+    def test_cached_payload_keeps_its_fetch_time(self):
+        payload = {"major": 3, "minor": 4, "patch": 2}
+        with mock.patch.object(
+            labstatus, "_http_get_external", return_value=payload
+        ):
+            labstatus.fetch_immich_version()
+            first = labstatus._external_fetched_at("immich_version")
+            time.sleep(0.02)
+            labstatus.fetch_immich_version()
+            second = labstatus._external_fetched_at("immich_version")
+        self.assertIsNotNone(first)
+        self.assertEqual(first, second)
+        self.assertLess(first, time.time())
 
 
 if __name__ == "__main__":
