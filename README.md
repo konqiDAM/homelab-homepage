@@ -71,9 +71,10 @@ LAN vhosts (`pve`, `pihole`, `syncthing`, `motioneye`, `immich`, `termix`,
 plus the Tailscale admin console at
 `https://console.tailscale.com/admin/machines`. That tenth link is **external
 and off-LAN**: a public vendor page, not a lab-hosted vhost, and the only link
-that leaves `*.homelab.konqi.fyi`. BeamMP (CT 107) and Capy Dock (CT 108) stay
-unlinked status-only entries. All ten targets are public URLs, so linking them
-from this public repository exposes no credentials.
+that leaves `*.homelab.konqi.fyi`. On the six `home-*` preview pages, BeamMP
+(CT 107) and Capy Dock (CT 108) stay unlinked status-only entries; `index.html`
+has no BeamMP entry and only Capy Dock is unlinked there. All ten targets are
+public URLs, so linking them from this public repository exposes no credentials.
 
 ## Deploying safely
 
