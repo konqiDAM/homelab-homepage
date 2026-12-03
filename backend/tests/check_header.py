@@ -334,24 +334,52 @@ def check_file(name: str) -> str:
     return header
 
 
+def check_page_set() -> None:
+    """site/ must hold exactly the two reviewed pages, nothing else.
+
+    Extra HTML in the docroot is published to the whole LAN, so an accidental
+    preview, backup or theme draft is both a link target and a stale copy that
+    can drift from the checked pages. Fail closed on any surplus file.
+    """
+    present = sorted(p.name for p in SITE.glob("*.html") if p.is_file())
+    allowed = sorted(FILES)
+    if present != allowed:
+        missing = sorted(set(allowed) - set(present))
+        extra = sorted(set(present) - set(allowed))
+        fail(
+            f"site/ must contain exactly {allowed}; "
+            f"missing {missing}, unexpected {extra}"
+        )
+
+
 def main() -> int:
+    check_page_set()
     for name in FILES:
         if not (SITE / name).is_file():
             fail(f"{name}: missing")
 
     hashes: dict[str, str] = {}
     panel_hashes: dict[str, str] = {}
+    theme_hashes: dict[str, str] = {}
     for name in FILES:
         header = check_file(name)
         if header:
             hashes[name] = hashlib.sha256(header.encode("utf-8")).hexdigest()
         path = SITE / name
         if path.is_file():
-            panels = PANEL_RE.findall(read(path))
+            text = read(path)
+            panels = PANEL_RE.findall(text)
             if len(panels) == 1:
                 panel_hashes[name] = hashlib.sha256(
                     panels[0].encode("utf-8")
                 ).hexdigest()
+            themes = THEME_RE.findall(text)
+            if len(themes) == 1:
+                theme_hashes[name] = hashlib.sha256(
+                    themes[0].encode("utf-8")
+                ).hexdigest()
+            else:
+                fail(f"{name}: expected exactly one theme switcher block")
 
     if len(set(hashes.values())) > 1:
         fail("live-header block is not byte-identical across both pages")
@@ -362,6 +390,13 @@ def main() -> int:
         fail("#lab-status panel is not byte-identical across both pages")
     elif panel_hashes:
         print(f"lab-status sha256: {next(iter(panel_hashes.values()))}")
+
+    if len(theme_hashes) != len(FILES):
+        fail("theme switcher block missing from at least one page")
+    if len(set(theme_hashes.values())) > 1:
+        fail("theme switcher block is not byte-identical across both pages")
+    elif theme_hashes:
+        print(f"theme-switcher sha256: {next(iter(theme_hashes.values()))}")
 
     if errors:
         print("FAIL")
